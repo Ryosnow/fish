@@ -2,6 +2,13 @@
 
 按时间倒序记录。`Info.plist` 的 `CFBundleShortVersionString` 当前为 **1.0**；这是个人小工具，不做语义化版本发布，改动以日期归档。模块级文档见 [docs/](docs/)，当前架构见 [ARCHITECTURE.md](ARCHITECTURE.md)。
 
+## 2026-12-07
+
+### 修复：「隐身 30 分钟」需要点两次才生效
+- 根因：Combine 的 `@Published` 在 **willSet** 发布，而 `applyPrefs` 里读 `store.isStealth`（此时还是旧值）；`stealthFor` 又拆成 `stealth = false`、`stealthUntil = ...` 两次赋值，第一次点击时联动拿到滞后一拍的隐身状态，悬浮窗没被隐藏，第二次点击才生效。
+- 修复：`toggleStealth` / `reveal` / `stealthFor` 统一走 `set(stealth:until:)` 一次性写入；`applyPrefs` 与 `refreshMenuStates` 改用 sink 传来的新值 `p` 判断隐身，不再读 `store.isStealth`。
+- `Store` 支持注入 `UserDefaults`（默认 `.standard`），自测用隔离 suite 覆盖「一次调用即生效 / 可恢复」；纯函数自测 78 → 80 项。
+
 ## 2026-11-17
 
 ### 语录扩充

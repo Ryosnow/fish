@@ -24,7 +24,7 @@ cd 其他/OffWorkCountdown
 | `Sources/Model/` | `Prefs.swift`（偏好模型与向后兼容解码）、`Time.swift`（时间工具、状态模型、语录池、班次与进度纯计算） |
 | `Sources/MenuBar/` | `Ring.swift`（`RingStatusView` 自绘进度环、色点与百分比绘制参数） |
 | `Sources/UI/` | `Theme.swift`（语义色）、`Components.swift`、`PanelRoot.swift`、`SettingsComponents.swift`、`MenuView.swift` |
-| `Sources/Tests/` | `SelfTest.swift`（78 项纯函数回归自测） |
+| `Sources/Tests/` | `SelfTest.swift`（80 项纯函数回归自测） |
 | `Info.plist` | `LSUIElement = true`（不显示 Dock 图标）等 |
 | `make_icon.py` | 纯标准库生成 1024px PNG 图标（无第三方依赖） |
 | `build.sh` | 生成图标 → 收集 `Sources/**/*.swift` 编译 → 打包 → 签名 → 三项自检 |
@@ -90,7 +90,7 @@ cd 其他/OffWorkCountdown
 | 隐身 | `stealth` / `stealthUntil`；`tick()` 到期自动恢复，手动隐身不跨重启 |
 | 单实例 | 启动时检测同名 bundle 已运行则自退 |
 | 持久化 | `UserDefaults` 单个 JSON（key `com.rumor.offwork-countdown.prefs.v1`），`Prefs.init(from:)` 用 `decodeIfPresent` 向后兼容；窗口位置一并保存 |
-| 自检 | `--version-check` / `--hotkey-check` / `--selftest`（78 项纯函数回归，失败退出非 0），`build.sh` 自动跑三项 |
+| 自检 | `--version-check` / `--hotkey-check` / `--selftest`（80 项纯函数回归，失败退出非 0），`build.sh` 自动跑三项 |
 
 ## 修改默认值
 

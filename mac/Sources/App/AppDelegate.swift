@@ -180,15 +180,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
 
     private func applyPrefs(_ p: Prefs) {
         guard let panel = panel else { return }
+        // @Published 在 willSet 发布，必须用参数 p（新值）判断隐身，不能读 store.isStealth（旧值）
+        let stealth = p.stealth || (p.stealthUntil ?? 0) > Date().timeIntervalSince1970
         panel.level = p.alwaysOnTop ? .floating : .normal
-        panel.setIsVisible(p.showPanel && !store.isStealth)
-        if store.isStealth && popover.isShown { popover.performClose(nil) }
-        if p.showPanel && !store.isStealth { ensurePanelOnScreen() }
+        panel.setIsVisible(p.showPanel && !stealth)
+        if stealth && popover.isShown { popover.performClose(nil) }
+        if p.showPanel && !stealth { ensurePanelOnScreen() }
 
         // SwiftUI 重绘发生在下一个 runloop，等它更新完再按内容尺寸调整窗口
         DispatchQueue.main.async { [weak self] in self?.resizePanelToFit() }
-        refreshMenuStates()
-        updateStatusItem(stealth: store.isStealth, st: store.state)
+        refreshMenuStates(p)
+        updateStatusItem(stealth: stealth, st: store.state)
     }
 
     /// 按 SwiftUI 内容的实际尺寸调整窗口，保持顶部位置不动
@@ -333,17 +335,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         stealthMenu = sm
     }
 
-    private func refreshMenuStates() {
+    private func refreshMenuStates(_ p: Prefs) {
         guard let m = contextMenu else { return }
+        let now = Date().timeIntervalSince1970
+        let stealth = p.stealth || (p.stealthUntil ?? 0) > now
         for item in m.items {
             switch item.tag {
-            case 1: item.state = store.prefs.collapsed ? .on : .off
+            case 1: item.state = p.collapsed ? .on : .off
             case 2:
-                item.title = store.isStealth ? "恢复显示（⌃⌥⌘H）" : "立即隐身（⌃⌥⌘H）"
-                item.state = store.isStealth ? .on : .off
-            case 3: item.state = store.prefs.showPanel ? .on : .off
-            case 4: item.state = store.prefs.compact ? .on : .off
-            case 5: item.state = (store.prefs.stealthUntil ?? 0) > Date().timeIntervalSince1970 ? .on : .off
+                item.title = stealth ? "恢复显示（⌃⌥⌘H）" : "立即隐身（⌃⌥⌘H）"
+                item.state = stealth ? .on : .off
+            case 3: item.state = p.showPanel ? .on : .off
+            case 4: item.state = p.compact ? .on : .off
+            case 5: item.state = (p.stealthUntil ?? 0) > now ? .on : .off
             default: break
             }
         }

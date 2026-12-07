@@ -314,7 +314,16 @@ func runSelfTest() {
     check("语录 临下班不按星期",
           QUOTES["minutes"]!.contains(workingQuote(900, d(2026, 11, 16, 10))), "")
 
+    // 隐身一次性写入（用隔离 suite，避免污染真实偏好）
+    let suite = UserDefaults(suiteName: "ow-selftest-stealth")!
+    let s = Store(defaults: suite)
+    s.reveal()
+    s.stealthFor(minutes: 30)
+    check("隐身30分钟 一次调用即生效", s.isStealth, "")
+    s.reveal()
+    check("隐身30分钟 可恢复显示", !s.isStealth, "")
+
     if failures > 0 { print("SELFTEST FAILED: \(failures) case(s)"); exit(1) }
-    print("SELFTEST PASSED (78 cases)")
+    print("SELFTEST PASSED (80 cases)")
 }
 

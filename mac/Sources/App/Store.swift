@@ -15,9 +15,11 @@ final class Store: ObservableObject {
     @Published var timeError: String?
 
     private static let key = "com.rumor.offwork-countdown.prefs.v1"
+    private let defaults: UserDefaults
 
-    init() {
-        if let s = UserDefaults.standard.string(forKey: Store.key),
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        if let s = defaults.string(forKey: Store.key),
            let d = s.data(using: .utf8),
            let p = try? JSONDecoder().decode(Prefs.self, from: d) {
             prefs = p.validated()
@@ -33,19 +35,23 @@ final class Store: ObservableObject {
         prefs.stealth || (prefs.stealthUntil ?? 0) > Date().timeIntervalSince1970
     }
 
+    // 隐身字段一次性写入：避免 @Published 在 willSet 发布时读到滞后的旧值
     func toggleStealth() {
         if isStealth { reveal() }
-        else { prefs.stealth = true; prefs.stealthUntil = nil }
+        else { set(stealth: true, until: nil) }
     }
 
-    func reveal() {
-        prefs.stealth = false
-        prefs.stealthUntil = nil
-    }
+    func reveal() { set(stealth: false, until: nil) }
 
     func stealthFor(minutes: Double) {
-        prefs.stealth = false
-        prefs.stealthUntil = Date().addingTimeInterval(minutes * 60).timeIntervalSince1970
+        set(stealth: false, until: Date().addingTimeInterval(minutes * 60).timeIntervalSince1970)
+    }
+
+    private func set(stealth: Bool, until: Double?) {
+        var p = prefs
+        p.stealth = stealth
+        p.stealthUntil = until
+        prefs = p                       // 一次赋值 → 一次发布 / 一次 save
     }
 
     func clearExpiredStealth() {
@@ -56,7 +62,7 @@ final class Store: ObservableObject {
 
     func save() {
         guard let d = try? JSONEncoder().encode(prefs), let s = String(data: d, encoding: .utf8) else { return }
-        UserDefaults.standard.set(s, forKey: Store.key)
+        defaults.set(s, forKey: Store.key)
     }
 
     // 下班时间早于上班时间 = 跨零点班次，合法
