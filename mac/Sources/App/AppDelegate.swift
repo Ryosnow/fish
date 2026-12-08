@@ -25,6 +25,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private var currentPercentShown = true
     private var currentProgressMode = 0
     private var ringUnavailable = false
+    private var builtLang: L10n.Lang?
+    private var settingsWindow: NSWindow?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         // 单实例：避免菜单栏出现多个图标
@@ -67,7 +69,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             self?.store.toggleStealth()
         }
         if hotKeyStatus != noErr {
-            NSLog("下班倒计时：全局热键注册失败（\(hotKeyStatus)），仍可用菜单 / 设置切换隐身")
+            NSLog("Off Work: global hotkey failed (\(hotKeyStatus)). Use the menu or settings to toggle stealth.")
         }
 
         NotificationCenter.default.addObserver(self, selector: #selector(windowDidMove(_:)),
@@ -116,7 +118,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         button.target = self
         button.action = #selector(statusClicked(_:))
         button.sendAction(on: [.leftMouseUp, .rightMouseUp])
-        button.toolTip = "下班倒计时（左键打开面板，右键菜单）"
+        button.toolTip = L10n.t("Off Work (click for the panel, right-click for the menu)", "下班倒计时（左键打开面板，右键菜单）")
 
         let v = RingStatusView(frame: NSRect(x: 0, y: 0, width: width, height: 22))
         v.showPercent = showPct
@@ -180,6 +182,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
 
     private func applyPrefs(_ p: Prefs) {
         guard let panel = panel else { return }
+        // 菜单是 AppKit，不会跟着 SwiftUI 重绘。只在语言真的变了时重建，避免透明度滑块每次都拆菜单
+        L10n.apply(p.language)
+        if builtLang != L10n.lang { buildContextMenu() }
+        settingsWindow?.title = L10n.t("Settings", "设置")
         // @Published 在 willSet 发布，必须用参数 p（新值）判断隐身，不能读 store.isStealth（旧值）
         let stealth = p.stealth || (p.stealthUntil ?? 0) > Date().timeIntervalSince1970
         panel.level = p.alwaysOnTop ? .floating : .normal
@@ -263,10 +269,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
                 v.weekMode = weekMode
                 v.needsDisplay = true
             }
-            let scope = weekMode ? "本周进度" : "当日进度"
+            let scope = weekMode ? L10n.t("This week", "本周进度") : L10n.t("Today", "当日进度")
             let weatherPart = store.weather.map { " · " + weatherTooltip($0) } ?? ""
-            v.toolTip = stealth ? "下班倒计时（已隐身，点击恢复）"
-                                : st.title + " · " + scope + weatherPart + " · 点击查看详情"
+            v.toolTip = stealth ? L10n.t("Off Work (hidden — click to show)", "下班倒计时（已隐身，点击恢复）")
+                                : st.title + " · " + scope + weatherPart + L10n.t(" · Click for details", " · 点击查看详情")
             v.showPercent = store.prefs.menuPercent
             statusItem?.length = store.prefs.menuPercent ? (weekMode ? 68 : 58) : 20
             return
@@ -289,14 +295,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
                 currentIconName = name
             }
             button.title = ""
-            button.toolTip = "下班倒计时（已隐身，点击恢复）"
+            button.toolTip = L10n.t("Off Work (hidden — click to show)", "下班倒计时（已隐身，点击恢复）")
         } else {
             if button.image != nil { button.image = nil }
             currentIconName = ""
             let text = effective == 0 ? st.menu : st.menuShort
             if button.title != text { button.title = text }
             let weatherPart = store.weather.map { " · " + weatherTooltip($0) } ?? ""
-            button.toolTip = st.title + weatherPart + "（左键打开面板，右键菜单）"
+            button.toolTip = st.title + weatherPart + L10n.t(" (click for the panel, right-click for the menu)", "（左键打开面板，右键菜单）")
         }
         statusItem?.length = iconOnly ? 26 : (effective == 1 ? 42 : NSStatusItem.variableLength)
     }
@@ -309,6 +315,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     // MARK: 菜单与交互
 
     private func buildContextMenu() {
+        builtLang = L10n.lang
         let m = NSMenu()
         func add(_ title: String, _ action: Selector, _ tag: Int, _ key: String = "") {
             let item = NSMenuItem(title: title, action: action, keyEquivalent: key)
@@ -316,22 +323,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             item.tag = tag
             m.addItem(item)
         }
-        add("收缩 / 展开悬浮窗", #selector(toggleCollapse), 1)
-        add("立即隐身（⌃⌥⌘H）", #selector(toggleStealth), 2)
-        add("隐身 30 分钟", #selector(stealth30), 5)
+        add(L10n.t("Collapse / expand panel", "收缩 / 展开悬浮窗"), #selector(toggleCollapse), 1)
+        add(L10n.t("Hide now (⌃⌥⌘H)", "立即隐身（⌃⌥⌘H）"), #selector(toggleStealth), 2)
+        add(L10n.t("Hide for 30 minutes", "隐身 30 分钟"), #selector(stealth30), 5)
         m.addItem(.separator())
-        add("显示 / 隐藏悬浮窗", #selector(togglePanel), 3)
-        add("紧凑模式", #selector(toggleCompact), 4)
-        add("切换进度口径（日 / 周）", #selector(toggleProgressMode), 6)
+        add(L10n.t("Show / hide panel", "显示 / 隐藏悬浮窗"), #selector(togglePanel), 3)
+        add(L10n.t("Compact", "紧凑模式"), #selector(toggleCompact), 4)
+        add(L10n.t("Progress: day / week", "切换进度口径（日 / 周）"), #selector(toggleProgressMode), 6)
         m.addItem(.separator())
-        add("设置…", #selector(openSettings), 0, ",")
+        add(L10n.t("Settings…", "设置…"), #selector(openSettings), 0, ",")
         m.addItem(.separator())
-        add("退出下班倒计时", #selector(quit), 0, "q")
+        add(L10n.t("Quit Off Work", "退出下班倒计时"), #selector(quit), 0, "q")
         contextMenu = m
 
         // 隐身时右键只留「恢复显示」，避免弹出写着应用名的完整菜单
         let sm = NSMenu()
-        let restore = NSMenuItem(title: "恢复显示（⌃⌥⌘H）", action: #selector(revealFromMenu), keyEquivalent: "")
+        let restore = NSMenuItem(title: L10n.t("Show again (⌃⌥⌘H)", "恢复显示（⌃⌥⌘H）"), action: #selector(revealFromMenu), keyEquivalent: "")
         restore.target = self
         sm.addItem(restore)
         stealthMenu = sm
@@ -345,7 +352,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             switch item.tag {
             case 1: item.state = p.collapsed ? .on : .off
             case 2:
-                item.title = stealth ? "恢复显示（⌃⌥⌘H）" : "立即隐身（⌃⌥⌘H）"
+                item.title = stealth ? L10n.t("Show again (⌃⌥⌘H)", "恢复显示（⌃⌥⌘H）")
+                                     : L10n.t("Hide now (⌃⌥⌘H)", "立即隐身（⌃⌥⌘H）")
                 item.state = stealth ? .on : .off
             case 3: item.state = p.showPanel ? .on : .off
             case 4: item.state = p.compact ? .on : .off
@@ -395,7 +403,32 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     @objc private func toggleProgressMode() {
         store.prefs.progressMode = store.prefs.progressMode == 1 ? 0 : 1
     }
-    @objc private func openSettings() { togglePopover() }
+    @objc private func openSettings() {
+        showSettingsWindow()
+        // 菜单面板是临时的，设置窗口出来后把它关掉，避免两层叠在一起
+        DispatchQueue.main.async { [weak self] in
+            if self?.popover.isShown == true { self?.popover.performClose(nil) }
+        }
+    }
+
+    private func showSettingsWindow() {
+        let title = L10n.t("Settings", "设置")
+        if settingsWindow == nil {
+            let host = NSHostingController(rootView: AnyView(SettingsView().environmentObject(store)))
+            let window = NSWindow(contentViewController: host)
+            window.styleMask = [.titled, .closable, .miniaturizable, .resizable]
+            window.title = title
+            window.setContentSize(NSSize(width: 720, height: 780))
+            window.minSize = NSSize(width: 640, height: 520)
+            window.isReleasedWhenClosed = false
+            window.center()
+            settingsWindow = window
+        }
+        settingsWindow?.title = title
+        NSApp.activate(ignoringOtherApps: true)
+        settingsWindow?.makeKeyAndOrderFront(nil)
+        settingsWindow?.orderFrontRegardless()
+    }
     @objc private func quit() { NSApp.terminate(nil) }
 }
 

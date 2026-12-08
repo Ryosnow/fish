@@ -37,14 +37,14 @@ struct PanelRoot: View {
         .opacity(p.panelOpacity)
         .preferredColorScheme(preferredScheme(p.theme))
         .contextMenu {
-            Button(p.collapsed ? "展开悬浮窗" : "收缩悬浮窗") { store.prefs.collapsed.toggle() }
-            Button(p.compact ? "切换到完整模式" : "切换到紧凑模式") { store.prefs.compact.toggle() }
+            Button(p.collapsed ? L10n.t("Expand panel", "展开悬浮窗") : L10n.t("Collapse panel", "收缩悬浮窗")) { store.prefs.collapsed.toggle() }
+            Button(p.compact ? L10n.t("Switch to full", "切换到完整模式") : L10n.t("Switch to compact", "切换到紧凑模式")) { store.prefs.compact.toggle() }
             Divider()
-            Button(store.isStealth ? "恢复显示" : "立即隐身（⌃⌥⌘H）") { store.toggleStealth() }
-            Button("隐身 30 分钟") { store.stealthFor(minutes: 30) }
+            Button(store.isStealth ? L10n.t("Show again (⌃⌥⌘H)", "恢复显示") : L10n.t("Hide now (⌃⌥⌘H)", "立即隐身（⌃⌥⌘H）")) { store.toggleStealth() }
+            Button(L10n.t("Hide for 30 minutes", "隐身 30 分钟")) { store.stealthFor(minutes: 30) }
             Divider()
-            Button("设置…") { NotificationCenter.default.post(name: .owOpenSettings, object: nil) }
-            Button("退出") { NSApp.terminate(nil) }
+            Button(L10n.t("Settings…", "设置…")) { NotificationCenter.default.post(name: .owOpenSettings, object: nil) }
+            Button(L10n.t("Quit", "退出")) { NSApp.terminate(nil) }
         }
     }
 
@@ -61,16 +61,16 @@ struct PanelRoot: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .help("点击展开；右键可完全隐身")
-        .accessibilityLabel("展开倒计时")
-        .accessibilityHint("展开后显示完整倒计时")
+        .help(L10n.t("Click to expand. Right-click to hide completely.", "点击展开；右键可完全隐身"))
+        .accessibilityLabel(L10n.t("Expand countdown", "展开倒计时"))
+        .accessibilityHint(L10n.t("Shows the full countdown", "展开后显示完整倒计时"))
     }
 
     private func fullView(st: CountdownState, p: Prefs, color: Color) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 6) {
                 Circle().fill(color).frame(width: 6, height: 6)
-                Text(st.title).font(.footnote.weight(.semibold))
+                Text(st.title).font(.subheadline.weight(.semibold))
                 Spacer()
                 Button {
                     store.prefs.collapsed = true
@@ -82,7 +82,7 @@ struct PanelRoot: View {
                 }
                 .buttonStyle(.plain)
                 .opacity(0.5)
-                .help("收缩成一个小图标（不显示倒计时）")
+                .help(L10n.t("Collapse to a small icon (hides the countdown)", "收缩成一个小图标（不显示倒计时）"))
             }
             .padding(.bottom, p.compact ? 5 : 8)
 
@@ -101,7 +101,7 @@ struct PanelRoot: View {
 
                 Text(st.sub).font(.caption).foregroundStyle(PanelColor.secondary)
                     .lineLimit(2).fixedSize(horizontal: false, vertical: true).padding(.top, 4)
-                Text(st.quote).font(.footnote).lineLimit(2).padding(.top, 5)
+                Text(st.quote).font(.caption).lineLimit(2).padding(.top, 5)
             }
         }
     }

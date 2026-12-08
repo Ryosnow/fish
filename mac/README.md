@@ -1,108 +1,122 @@
-# 下班倒计时 — 源码说明
+[中文](README.zh-CN.md)
 
-一个 macOS 原生菜单栏 + 悬浮窗小应用，Swift 5 / SwiftUI + AppKit，最低 macOS 13。
+# Off Work — source notes
 
-> 整体架构（模块分层、数据流、生命周期、设计决策、技术债）见 [ARCHITECTURE.md](ARCHITECTURE.md)；本文偏构建与逐模块实现细节。
-> 模块文档见 [docs/](docs/)，版本时间线见 [CHANGELOG.md](CHANGELOG.md)，许可见 [LICENSE](LICENSE)。
+A native macOS menu-bar app with a floating panel. Swift 5, SwiftUI + AppKit, macOS 13 or later.
 
-## 构建
+> Architecture (layers, data flow, lifecycle, decisions, debt) is in [ARCHITECTURE.md](ARCHITECTURE.md). This file is the build and the per-module notes.
+> Module docs: [docs/](docs/). Timeline: [CHANGELOG.md](CHANGELOG.md). License note: [LICENSE](LICENSE).
+
+## Language
+
+The UI follows the macOS preferred-language list unless Settings chooses a language. System is the default: Chinese when the first language starts with `zh`, otherwise English. English is the fallback and the source language. The choices are System, English, and 中文. `Prefs.language` is 0 / 1 / 2. A missing key stays 0. `L10n.apply` runs before the panel and the menus refresh.
+
+`Sources/Model/L10n.swift` provides `L10n.t(english, chinese)` and `L10n.lang`. Quotes exist in both languages, with the same counts as before (11 categories; Monday–Friday pools of 14). The English pools are in `Sources/Model/Quotes.swift`. The Chinese pools `quotesZH` / `weekdayQuotesZH` are in `Sources/Model/Time.swift`. `Quotes.swift` picks `QUOTES` / `WEEKDAY_QUOTES` from `L10n.lang`. Quotes, weather phrases, menus, settings, tooltips, and accessibility labels are localized. Names the user types (schedule names, break names such as the migrated `午休`) stay as stored.
+
+Display name: `Off Work` in English, `下班倒计时` in Chinese (`Resources/en.lproj/InfoPlist.strings`, `Resources/zh-Hans.lproj/InfoPlist.strings`). The built app folder stays `下班倒计时.app`.
+
+## Build
 
 ```bash
 cd 其他/OffWorkCountdown
 ./build.sh
 ```
 
-产物：`其他/下班倒计时.app`（已 ad-hoc 签名，可直接双击）。
-需要 Xcode 或 Command Line Tools（用到 `swiftc`、`iconutil`、`sips`、`codesign`、`plutil`）。
+Product: `其他/下班倒计时.app` (ad-hoc signed; double-click to run).
+In this git repo the source directory is `mac/`, and `./build.sh` writes `下班倒计时.app` at the repo root. The commands above are the paths this file has always documented.
+Needs Xcode or the Command Line Tools (`swiftc`, `iconutil`, `sips`, `codesign`, `plutil`).
 
-## 目录
+## Layout
 
-| 文件 / 目录 | 作用 |
+| Path | Role |
 | --- | --- |
-| `Sources/main.swift` | **只放顶层代码**：启动入口 + `--version-check` / `--hotkey-check` / `--selftest` 三个分支（Swift 规定顶层可执行语句只能出现在 `main.swift`） |
-| `Sources/App/` | `HotKey.swift`（Carbon 全局热键）、`Store.swift`（数据仓库 / 登录自启同步）、`FloatingPanel.swift`、`AppDelegate.swift`（生命周期 / 菜单栏 / Popover） |
-| `Sources/Model/` | `Prefs.swift`（偏好模型与向后兼容解码）、`Time.swift`（时间工具、状态模型、语录池、班次与进度纯计算） |
-| `Sources/MenuBar/` | `Ring.swift`（`RingStatusView` 自绘进度环、色点与百分比绘制参数） |
-| `Sources/UI/` | `Theme.swift`（语义色）、`Components.swift`、`PanelRoot.swift`、`SettingsComponents.swift`、`MenuView.swift` |
-| `Sources/Tests/` | `SelfTest.swift`（85 项纯函数回归自测） |
-| `Info.plist` | `LSUIElement = true`（不显示 Dock 图标）等 |
-| `make_icon.py` | 纯标准库生成 1024px PNG 图标（无第三方依赖） |
-| `build.sh` | 生成图标 → 收集 `Sources/**/*.swift` 编译 → 打包 → 签名 → 三项自检 |
-| `docs/` | 9 份模块级项目文档（进度环 / 界面与可访问性 / 项目结构 / 作息规则 / 周进度 / 休息时段 / 语录 / 天气 / 维护指南），见 [索引](docs/README.md) |
+| `Sources/main.swift` | **Top-level code only**: launch, plus `--version-check`, `--hotkey-check`, and `--selftest`. Swift allows top-level executable statements only in `main.swift` |
+| `Sources/App/` | `HotKey.swift` (Carbon global hotkey), `Store.swift` (prefs and launch-at-login sync), `FloatingPanel.swift`, `AppDelegate.swift` (lifecycle, menu bar, popover), `WeatherService.swift` |
+| `Sources/Model/` | `Prefs.swift` (model and backward-compatible decode), `Time.swift` (time helpers, state, Chinese quote pools, shift and progress math, quote picking), `Weather.swift` (weather copy), `L10n.swift` (`L10n.t` / `L10n.lang`), `Quotes.swift` (English pools, and `QUOTES` / `WEEKDAY_QUOTES` switched by language) |
+| `Sources/MenuBar/` | `Ring.swift` (`RingStatusView`, dot and percent drawing parameters) |
+| `Sources/UI/` | `Theme.swift` (semantic colors), `Components.swift`, `PanelRoot.swift`, `SettingsComponents.swift`, `MenuView.swift` (today popover), `SettingsView.swift` (settings window) |
+| `Sources/Tests/` | `SelfTest.swift` (98 pure-function checks, both languages) |
+| `Info.plist` | `LSUIElement = true` (no Dock icon), and the rest of the bundle keys |
+| `Resources/` | `en.lproj` and `zh-Hans.lproj` `InfoPlist.strings` (display name) |
+| `make_icon.py` | 1024px PNG from the standard library |
+| `build.sh` | Icon, compile `Sources/**/*.swift`, package, sign, three self-checks |
+| `docs/` | 9 English module docs. Chinese copies are under [docs/zh-CN/](docs/zh-CN/README.md) |
 
-拆分要点：`main.swift` 曾 1798 行，顶层代码与库代码混放导致全局变量按源码顺序初始化、历史 `--selftest` 因此崩溃；拆分后各文件只放声明、`private` 顶层声明与使用者同文件，`build.sh` 用 `find` 收集全部 `.swift`（Swift 按文件名识别 `main.swift` 为入口，顺序无关）。详见 [项目结构](docs/项目结构.md)。
+Why it was split: `main.swift` used to be 1798 lines. Top-level code mixed with library code made globals initialize in source order, and `--selftest` crashed. After the split, other files only declare things, a `private` top-level name stays in the file that uses it, and `build.sh` collects every `.swift` with `find`. Swift treats the file named `main.swift` as the entry point, whatever the argument order. See [Project structure](docs/structure.md).
 
-## 关键实现
+## Implementation notes
 
-> 架构全貌（分层、数据流、生命周期、设计决策）见 [ARCHITECTURE.md](ARCHITECTURE.md)；本节只列实现要点，模块细节见 [docs/](docs/)。
+> The full picture is [ARCHITECTURE.md](ARCHITECTURE.md). This section is only the implementation points. Module detail is in [docs/](docs/).
 
-### 菜单栏
+### Menu bar
 
-| 项 | 说明 |
+| Item | Notes |
 | --- | --- |
-| 宿主 | `NSStatusItem` → `NSStatusBarButton`；`RingStatusView` 作为子视图，`hitTest` 返回 nil 让事件穿透 |
-| 三档 | `完整`（带时间）/ `精简`（到分钟，42pt）/ `进度环`（默认，带百分比 58pt、关掉 20pt） |
-| 点击 / 高亮 | 系统 button 原生绘制；`NSPopoverDelegate` 调 `button.highlight(true/false)` 保持 |
-| 降级 | `ringUnavailable`（button 创建失败）→ SF Symbol 三态图标 |
+| Host | `NSStatusItem` → `NSStatusBarButton`. `RingStatusView` is a subview. `hitTest` returns nil so events pass through |
+| Three styles | Full (with the time) / short (to the minute, 42pt) / ring (default; 58pt with the percent, 20pt without) |
+| Click / highlight | Drawn by the system button. `NSPopoverDelegate` calls `button.highlight(true/false)` so the highlight stays while the panel is open |
+| Fallback | `ringUnavailable` (button failed to create) → a three-state SF Symbol |
 
-- 环从 12 点顺时针填充今日净工作进度；状态靠**形态编码**（进度弧 / 满环+中心点 / 虚线空环 / 极淡空心圈），色弱友好。
-- 右下角色点四段纯色：0–25% 绿 `#5BAE84`、25–50% 黄 `#DFC25E`、50–75% 橙 `#E0A355`、75–100% 正红 `#FF2D2D`，仅「等下班」显示。
-- 百分比 13.5pt 系统常规体、右对齐固定 2pt 边距；描边 `NSColor.controlTextColor` 适配深浅，仅值变化时 `needsDisplay`。
-- 绘制参数由纯函数输出：`ringSegments` / `ringDotColor` / `ringDotGeometry` / `menuPercentText`。详见 [菜单栏进度环](docs/菜单栏进度环.md)。
+- The ring fills clockwise from 12 o’clock with today’s net progress. State is **shape** (arc, full ring plus center dot, dashed empty ring, faint empty circle), so it still reads without color.
+- Four flat colors at the lower right: 0–25% green `#5BAE84`, 25–50% yellow `#DFC25E`, 50–75% orange `#E0A355`, 75–100% red `#FF2D2D`. Only while waiting to leave.
+- Percent: 13.5pt system regular, right-aligned, 2pt margin. Stroke is `NSColor.controlTextColor`. `needsDisplay` only when the value changes.
+- Drawing parameters are pure functions: `ringSegments`, `ringDotColor`, `ringDotGeometry`, `menuPercentText`. See [Menu bar ring](docs/menu-bar-ring.md).
 
-### 设置面板
+### Settings panel
 
-- `NSPopover`（330×480），4 个 Tab（总览 / 作息 / 周进度 / 显示），低频项进「高级」折叠；底栏固定「立即隐身 / 退出」。
-- Cursor 风格：分组标题在卡片外、白底细边框卡片 + `CardSeparator` 行间细线、黑白灰配色。
-- `CheckRow` 用系统 `.toggleStyle(.checkbox)`；色板 / 工作日 / 迷你视图均为 `Button` + `.buttonStyle(.plain)`，带 VoiceOver label / value / `.isSelected`。
-- `Store.timeError` 统一在 Tab 栏下方渲染可关闭错误横幅。
-- `PanelColor` 语义色：白底 `#FFFFFF`（深色 `#1C1C1E`）、卡片 `#F5F5F7`、次要文字 `#6E6E73`，由 `NSColor` dynamicProvider 适配深浅。
+- The popover (330×480) is Today only. Settings is a normal window, 720×780, one scroll of cards, no disclosure groups. The popover bottom bar is Hide now / Settings… / Quit.
+- Settings text is body size, the same size as the time pickers and segmented controls. Section titles are body semibold.
+- Cursor-style: titles outside the cards, white cards with a hairline border, `CardSeparator` between rows, black / white / gray.
+- `CheckRow` uses `.toggleStyle(.checkbox)`. Weekday buttons and the mini view are `Button` + `.buttonStyle(.plain)`, with VoiceOver label, value, and `.isSelected`.
+- `Store.timeError` is a dismissible banner at the top of the popover and of the settings window.
+- `PanelColor`: background `#FFFFFF` (dark `#1C1C1E`), card `#F5F5F7`, secondary text `#6E6E73`, from an `NSColor` dynamic provider.
 
-### 悬浮窗
+### Floating panel
 
-- `NSPanel`：`.floating` / `.canJoinAllSpaces` / `.stationary` / `.fullScreenAuxiliary` / `.ignoresCycle`，`isMovableByWindowBackground = true`。
-- 与设置面板统一为纯白底 + 细边框（不再用 `.ultraThinMaterial`）；`collapsed` 时变 46×30 迷你视图。
-- 语义字体 `.caption / .footnote / .subheadline` + `@ScaledMetric` 跟随 Dynamic Type；高度由 `resizePanelToFit()` 自适应。
-- 多显示器：`ensurePanelOnScreen()` 在恢复位置与屏幕参数变化时校验，避免拔掉外接屏后窗口跑丢。
+- `NSPanel`: `.floating`, `.canJoinAllSpaces`, `.stationary`, `.fullScreenAuxiliary`, `.ignoresCycle`, `isMovableByWindowBackground = true`.
+- Same plain white and hairline as settings (no `.ultraThinMaterial`). `collapsed` becomes a 46×30 mini view.
+- Semantic fonts (`.caption`, `.footnote`, `.subheadline`) and `@ScaledMetric` follow Dynamic Type. Height comes from `resizePanelToFit()`.
+- `ensurePanelOnScreen()` checks the saved origin when it is restored and when screen parameters change, so unplugging a display does not lose the window.
 
-### 时间与状态
+### Time and state
 
-- `shifts(around:)` 生成前后班次；`end <= start` 视为次日下班（跨零点）。
-- `isWorkday()` 先查 `dayOverrides`（`yyyy-MM-dd` → 1 补班 / 0 放假）再回落每周工作日；启用的休息段从净工时扣除。
-- `computeState(now, prefs)` 派生 `CountdownState`，是 SwiftUI 视图唯一数据源；悬浮窗语录按场景每分钟轮换，11 类 182 条 + 工作日按星期几的 5 组语气（70 条），详见 [语录](docs/语录.md)。
-- **天气（可选）**：手填城市 → Open-Meteo 免费 API 取当前天气，总览一行 + 菜单栏 hover 显示；默认关闭、失败静默降级，详见 [天气](docs/天气.md)
-- **多段休息**：`breakPeriods` 定义任意多段不计入工时的休息（午休、晚饭…），按班次裁剪、合并重叠后扣减当日进度与周工时；旧版午休设置自动迁移，详见 [休息时段](docs/休息时段.md)
-- **周进度**：`weekTargetSeconds` / `weekWorkedSeconds` / `weekProgress` 按「本周累计净工时 ÷ 每周总工时」算进度，目标默认从作息规则自动求和、可手动覆盖；`displayProgress` 按 `progressMode` 给菜单栏环与百分比切换口径，悬浮窗保持当日。详见 [周进度](docs/周进度.md)
-- **通用作息规则**：`schedule(for:_:)` 按「当天日期覆盖 > 星期规则 > 全局默认」解析当天作息，`shifts` 与 `nextWorkStart` 都走它。方案库 / 星期规则 / 今天调整全部由用户配置，无任何硬编码时间，详见 [作息规则](docs/作息规则.md)。
+- `shifts(around:)` builds the neighboring shifts. `end <= start` means the shift ends the next day.
+- `isWorkday()` checks `dayOverrides` first (`yyyy-MM-dd` → 1 makeup / 0 day off), then the weekly weekdays. Enabled breaks are subtracted from net time.
+- `computeState(now, prefs)` is the only data SwiftUI reads. The panel quote rotates once a minute: 11 categories, 182 lines, plus 5 weekday tones (70 lines), in both languages. See [Quotes](docs/quotes.md).
+- **Weather (optional)**: a typed city, Open-Meteo, one line on Overview and on the menu-bar hover. Off by default; failure shows nothing. See [Weather](docs/weather.md).
+- **Breaks**: `breakPeriods` is any number of spans that don’t count (lunch, dinner, …), clipped to the shift and merged when they overlap, then subtracted from today and from the week. The old lunch setting migrates. See [Breaks](docs/breaks.md).
+- **Week progress**: `weekTargetSeconds`, `weekWorkedSeconds`, and `weekProgress` are net time this week divided by the weekly total. The target is the sum of the schedule unless overridden. `displayProgress` switches the ring and the percent from `progressMode`. The panel stays on today. See [Week progress](docs/week-progress.md).
+- **Schedule rules**: `schedule(for:_:)` resolves today as date override > weekday rule > global default. `shifts` and `nextWorkStart` both use it. Presets, weekday rules, and the today override are all user data. No hard-coded clock time. See [Schedule rules](docs/schedule.md).
 
-### 配色与主题
+### Color and theme
 
-- 主色固定 `Color.primary`（近黑 / 深色近白）；数字、进度条、百分比、状态点全部单色无渐变，界面不再提供配色自定义。
-- `Prefs.palette` / `customHex` 保留只为兼容旧配置，不再暴露 UI。
-- `preferredScheme(theme)` 映射 0 跟随 / 1 深色 / 2 浅色。
+- Accent is fixed `Color.primary` (near-black, or near-white in dark mode). Digits, the bar, the percent, and the status dot are flat. There is no color picker.
+- `Prefs.palette` and `customHex` remain only so old JSON still decodes. The UI does not read or write them.
+- `preferredScheme(theme)` maps 0 follow / 1 dark / 2 light.
 
-### 系统能力
+### System
 
-| 能力 | 实现 |
+| Capability | How |
 | --- | --- |
-| 登录自启 | `SMAppService.mainApp.register()`，失败回退 `~/Library/LaunchAgents/com.rumor.offwork-countdown.plist` |
-| 状态同步 | `Store.syncLaunchAtLogin()` 启动时 + 每次开面板校正，避免与系统设置脱节 |
-| 全局热键 | Carbon `RegisterEventHotKey`（⌃⌥⌘H），无需辅助功能权限 |
-| 隐身 | `stealth` / `stealthUntil`；`tick()` 到期自动恢复，手动隐身不跨重启 |
-| 单实例 | 启动时检测同名 bundle 已运行则自退 |
-| 持久化 | `UserDefaults` 单个 JSON（key `com.rumor.offwork-countdown.prefs.v1`），`Prefs.init(from:)` 用 `decodeIfPresent` 向后兼容；窗口位置一并保存 |
-| 自检 | `--version-check` / `--hotkey-check` / `--selftest`（85 项纯函数回归，失败退出非 0），`build.sh` 自动跑三项 |
+| Launch at login | `SMAppService.mainApp.register()`, or `~/Library/LaunchAgents/com.rumor.offwork-countdown.plist` if that fails |
+| Sync | `Store.syncLaunchAtLogin()` at launch and each time the panel opens |
+| Global hotkey | Carbon `RegisterEventHotKey` (⌃⌥⌘H). No Accessibility permission |
+| Hide | `stealth` / `stealthUntil`. `tick()` clears an expired timer. A manual hide does not survive relaunch |
+| Single instance | If a bundle with the same name is already running, this process exits |
+| Persistence | One JSON value in `UserDefaults` (key `com.rumor.offwork-countdown.prefs.v1`). `Prefs.init(from:)` uses `decodeIfPresent`. The window origin is saved too |
+| Self-check | `--version-check`, `--hotkey-check`, `--selftest` (98 pure-function checks, both languages, non-zero on failure). `build.sh` runs all three |
 
-## 修改默认值
+## Changing defaults
 
-编辑 `Sources/Model/Prefs.swift` 里的 `Prefs` 结构体：
+Edit the `Prefs` struct in `Sources/Model/Prefs.swift`:
 
 ```swift
 var start: String = "09:00"
 var end: String = "18:00"
-var workdays: [Int] = [1, 2, 3, 4, 5]  // 0=周日 ... 6=周六
+var workdays: [Int] = [1, 2, 3, 4, 5]  // 0=Sunday ... 6=Saturday
 var showPanel: Bool = true
 ```
 
-改完重新运行 `./build.sh`。已保存的用户设置会覆盖默认值，如需完全重置可执行
-`defaults delete com.rumor.offwork-countdown`（会清除所有个人设置）。
+Run `./build.sh` again. Saved user settings override the defaults. To wipe them:
+
+`defaults delete com.rumor.offwork-countdown` (this deletes every personal setting).

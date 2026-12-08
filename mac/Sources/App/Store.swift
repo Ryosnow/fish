@@ -10,7 +10,11 @@ func launchAtLoginEnabled(systemRegistered: Bool, plistExists: Bool) -> Bool {
 }
 
 final class Store: ObservableObject {
-    @Published var prefs: Prefs { didSet { save(); syncWeather() } }
+    // willSet 里先换语言：@Published 在赋值前通知界面，didSet 来不及
+    @Published var prefs: Prefs {
+        willSet { L10n.apply(newValue.language) }
+        didSet { save(); syncWeather() }
+    }
     @Published var now = Date()
     @Published var timeError: String?
     @Published var weather: Weather?
@@ -29,6 +33,8 @@ final class Store: ObservableObject {
         } else {
             prefs = Prefs()
         }
+        // init 里赋值不会走 willSet
+        L10n.apply(prefs.language)
         weatherCancellable = weatherService.$weather
             .receive(on: DispatchQueue.main)
             .sink { [weak self] w in self?.weather = w }
@@ -146,7 +152,7 @@ final class Store: ObservableObject {
         }
         if !ok { ok = writeLaunchAgent(on) }
         if ok { prefs.launchAtLogin = on; timeError = nil }
-        else { timeError = "设置失败，请到「系统设置 → 通用 → 登录项」手动添加" }
+        else { timeError = L10n.t("Couldn't update login items. Add it in System Settings → General → Login Items.", "设置失败，请到「系统设置 → 通用 → 登录项」手动添加") }
     }
 
     private func writeLaunchAgent(_ on: Bool) -> Bool {

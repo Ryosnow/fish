@@ -24,7 +24,7 @@ struct SettingsCard<Content: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title)
-                .font(.caption.bold())
+                .font(.body.weight(.semibold))
                 .foregroundStyle(PanelColor.secondary)
                 .padding(.leading, 4)
 
@@ -59,12 +59,50 @@ struct CheckRow: View {
             .toggleStyle(.checkbox)
             if let subtitle {
                 Text(subtitle)
-                    .font(.caption)
+                    .font(.body)
                     .foregroundStyle(PanelColor.secondary)
                     .padding(.leading, 20)
             }
         }
-        .padding(.vertical, 9)
+        .padding(.vertical, 6)
     }
+}
+
+/// 左标题、右控件。字号与系统时间选择器一致（正文）。
+struct SettingRow<Trailing: View>: View {
+    let title: String
+    let trailing: Trailing
+
+    init(_ title: String, @ViewBuilder trailing: () -> Trailing) {
+        self.title = title
+        self.trailing = trailing()
+    }
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Text(title)
+                .font(.body)
+                .lineLimit(1)
+            Spacer(minLength: 8)
+            trailing
+        }
+        .padding(.vertical, 6)
+    }
+}
+
+/// 设置页里的说明文字：和行标题同一字号，只用颜色区分。
+extension Text {
+    func settingsSecondary() -> some View {
+        font(.body)
+            .foregroundStyle(PanelColor.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+func settingsClock(_ date: Binding<Date>) -> some View {
+    DatePicker("", selection: date, displayedComponents: .hourAndMinute)
+        .labelsHidden()
+        .font(.body)
+        .fixedSize()
 }
 

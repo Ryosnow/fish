@@ -1,97 +1,121 @@
-# 更新日志
+[中文](CHANGELOG.zh-CN.md)
 
-按时间倒序记录。`Info.plist` 的 `CFBundleShortVersionString` 当前为 **1.0**；这是个人小工具，不做语义化版本发布，改动以日期归档。模块级文档见 [docs/](docs/)，当前架构见 [ARCHITECTURE.md](ARCHITECTURE.md)。
+# Changelog
 
-## 2026-12-08
-
-### 文档整理（面向后续接手维护）
-- 新增 [维护指南](docs/维护指南.md)：项目位置、构建 → 同步 `/Applications` → GitHub 发布流程、16 文件结构速览、测试手段、10 条真实踩过的坑、文档体系与「一次改动的标准流程」。
-- 全面更新 [ARCHITECTURE.md](ARCHITECTURE.md)：技术栈加 URLSession/WeatherService、文件树与 mermaid 补 2 个新文件与天气链路、启动顺序补 `syncWeather()`、设计决策补最近 6 项（配置化作息 / 多段休息 / 周进度口径 / 天气方案 A / 星期语气等）、技术债补 `/Applications` 同步自动化、文档清单补全。
-- 修正过时的计数与表述：14 → 16 个 Swift 文件、docs「3 份/8 份」→ 9 份模块文档、项目 12 → 13 份 Markdown、3 Tab → 4 Tab、历史评审措辞；[docs/README.md](docs/README.md) 索引加入天气与维护指南。
+Newest first. `CFBundleShortVersionString` in `Info.plist` is **1.0**. This is a personal tool, not a semver release. Changes are filed by date. Module docs: [docs/](docs/). Current architecture: [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## 2026-12-08
 
-### 新增：天气（可选，方案 A）
-- 总览 Tab 标题下加一行天气（`SF Symbol + 26° 毛毛雨 · 深圳（23–28°）`），菜单栏 hover tooltip 追加「今天 …」。
-- 方案 A：手填城市 + Open-Meteo 免费 API（geocoding 换经纬度并缓存、forecast 取当前温度 / WMO code / 最高最低），30 分钟刷新；**不需要定位权限 / 账号 / API key**。
-- 默认关闭，「显示」Tab 加开关 + 城市输入（「应用」才写入，避免逐字请求）；失败 / 关闭 → 静默不显示，其它功能仍离线。
-- 只发城市名与经纬度，不上传本地数据（会暴露 IP 给 open-meteo.com，已在文档说明）；URLSession 关闭磁盘缓存避免 Cache.db 噪音。
-- 总览天气区加大：26pt 图标 + 18pt 主文案 + 副文案可多行，拆出 `weatherPrimary` / `weatherSecondary` 纯函数；离屏渲染确认布局完整。
-- 纯函数自测 80 → 85 项（WMO 映射、文案格式、主/副文案、hover 文案、旧配置兼容）；实测两个 API 字段与端到端请求成功。
+### Settings window
+- Settings left the menu popover. The popover is today only. Settings is a 720×780 window, from the menu or the Settings button.
+- Text in that window is one size, the body size used by the system time picker and segmented control. Section titles, row labels, help, and values no longer mix caption and subheadline.
+
+## 2026-12-08
+
+### Settings page and language switch
+- The popover is two pages, Today and Settings. Hours, week progress, the panel, weather, presets, breaks, and holidays sit on Settings as cards. Disclosure groups are gone. Row titles are subheadline; help text stays caption. The countdown digits stay large.
+- Settings → Language: System, English, or 中文. Default is System, so an existing save keeps the Mac’s language. `Prefs.language` is 0 / 1 / 2. A missing key decodes as 0. English and 中文 keep those labels in both languages.
+- The right-click Settings item opens the Settings page. Self-test 94 → 98.
+
+## 2026-12-08
+
+### UI language and bilingual docs
+- The UI follows the macOS preferred language: English by default, Chinese when the first preferred language starts with `zh`. This pass had no in-app language picker; the switch landed later the same day.
+- Docs are English-primary, with Chinese copies (`.zh-CN.md` siblings and `mac/docs/zh-CN/`).
+- The bundle display name is localized (`Off Work` / `下班倒计时`) via `Resources/en.lproj/InfoPlist.strings` and `Resources/zh-Hans.lproj/InfoPlist.strings`. The built app folder stays `下班倒计时.app`.
+- Quote pools exist in both languages (11 categories; Monday–Friday pools of 14). English pools are in `Sources/Model/Quotes.swift`. Chinese pools `quotesZH` / `weekdayQuotesZH` are in `Sources/Model/Time.swift`. `QUOTES` / `WEEKDAY_QUOTES` in `Quotes.swift` follow `L10n.lang`. `Sources/Model/L10n.swift` provides `L10n.t` / `L10n.lang`. There are 18 Swift files.
+- The self-test covers both languages (85 → 94). Names the user types (preset names, break names such as the migrated `午休`) are not translated.
+
+## 2026-12-08
+
+### Docs, for the next maintainer
+- Added [Maintenance](docs/maintenance.md): where the project lives, build → sync `/Applications` → GitHub, a 16-file map, how to test, 10 real pitfalls, the doc set, and the standard change loop.
+- Rewrote [ARCHITECTURE.md](ARCHITECTURE.md): URLSession / WeatherService in the stack, the file tree and mermaid diagram gain the two new files and the weather path, startup calls `syncWeather()`, six recent decisions (configurable hours, many breaks, week progress, weather plan A, weekday tone, and so on), debt for automating the `/Applications` sync, and a complete doc list.
+- Corrected stale counts: 14 → 16 Swift files, docs “3 / 8” → 9 module docs, the project 12 → 13 Markdown files, 3 tabs → 4, and old review wording. [docs/README.md](docs/README.md) indexes weather and maintenance.
+
+## 2026-12-08
+
+### Added: weather (optional, plan A)
+- One weather line under the Overview title (`SF Symbol + 26° Drizzle · Shenzhen (23–28°)`). The menu-bar hover tooltip appends “Today …”.
+- Plan A: a typed city and the free Open-Meteo API (geocoding to coordinates, cached; forecast for the current temperature, WMO code, and high/low). Refresh every 30 minutes. **No location permission, account, or API key.**
+- Off by default. Display gains a switch and a city field (written only on Apply, so it does not request per keystroke). Failure or off → nothing shown. The rest stays offline.
+- Only the city name and coordinates are sent. No local data is uploaded (the request does expose your IP to open-meteo.com; the docs say so). `URLSession` has no disk cache, so Cache.db stays quiet.
+- The Overview weather block is larger: a 26pt icon, 18pt primary text, and a secondary line that can wrap. Split into pure functions `weatherPrimary` / `weatherSecondary`. An offscreen render confirmed the layout.
+- Pure-function checks 80 → 85 (WMO mapping, copy format, primary/secondary, hover copy, old saves). Both API payloads and an end-to-end request succeeded.
 
 ## 2026-12-07
 
-### 修复：「隐身 30 分钟」需要点两次才生效
-- 根因：Combine 的 `@Published` 在 **willSet** 发布，而 `applyPrefs` 里读 `store.isStealth`（此时还是旧值）；`stealthFor` 又拆成 `stealth = false`、`stealthUntil = ...` 两次赋值，第一次点击时联动拿到滞后一拍的隐身状态，悬浮窗没被隐藏，第二次点击才生效。
-- 修复：`toggleStealth` / `reveal` / `stealthFor` 统一走 `set(stealth:until:)` 一次性写入；`applyPrefs` 与 `refreshMenuStates` 改用 sink 传来的新值 `p` 判断隐身，不再读 `store.isStealth`。
-- `Store` 支持注入 `UserDefaults`（默认 `.standard`），自测用隔离 suite 覆盖「一次调用即生效 / 可恢复」；纯函数自测 78 → 80 项。
+### Fixed: “hide for 30 minutes” took two clicks
+- Cause: Combine `@Published` fires on **willSet**, and `applyPrefs` read `store.isStealth` (still the old value). `stealthFor` also wrote `stealth = false` and `stealthUntil = ...` as two assignments. The first click saw a hide state one step behind, so the panel stayed up. The second click worked.
+- Fix: `toggleStealth`, `reveal`, and `stealthFor` all go through one `set(stealth:until:)`. `applyPrefs` and `refreshMenuStates` use the new value `p` from the sink, not `store.isStealth`.
+- `Store` can take a `UserDefaults` (default `.standard`). The self-test uses an isolated suite for “one call hides / can restore”. Pure-function checks 78 → 80.
 
 ## 2026-11-17
 
-### 语录扩充
-- 悬浮窗轮换短句从 9 类 29 条扩到 **11 类 182 条**；其中**上班中**的 `far/mid/hour/minutes/final/night` 六类各 18–26 条，主题覆盖会议、需求、代码、邮件、提交、犯困、喝水、收尾、摸鱼，沿用「温和打工人幽默、一句一 emoji」的风格。
-- 新增 `break`（休息段进行中）与 `night`（21:00–06:00 仍在工作）两类；`late` 由固定单句改为轮换。
-- 所有分支统一走 `pick` 按分钟轮换，池子变大后循环周期从 3–4 分钟延长到 5–10 分钟。
-- 新增**按星期几给不同语气**：周一缓启动、周二按部就班、周三偏文艺、周四有盼头、周五轻快，各 14 条共 70 条；工作日白天（距下班 ≥1h）优先，深夜/周末/临下班保持原逻辑。风格选偏文艺的轻幽默，emoji 未改动。
-- 纯函数自测 67 → 78 项（池子完整性、工作时段每类不少于 18 条、星期语气生效与边界、各时段非空、深夜与白天分池、休息中取自 break 池）；详见 [语录](docs/语录.md)。
+### More quotes
+- The rotating lines grew from 9 categories / 29 lines to **11 categories / 182 lines**. The six working-time categories `far` / `mid` / `hour` / `minutes` / `final` / `night` have 18–26 each, covering meetings, requests, code, mail, commits, drowsiness, water, wrapping up, and slacking, in the same “mild office humor, one emoji” voice.
+- New categories: `break` (during a break) and `night` (still working 21:00–06:00). `late` is a rotating pool instead of one fixed line.
+- Every branch uses `pick` and rotates by the minute. A larger pool stretches the cycle from 3–4 minutes to 5–10 minutes.
+- **A different tone per weekday**: a slow Monday, a steady Tuesday, a more literary Wednesday, a Thursday with Friday in sight, a light Friday. 14 each, 70 in all. Preferred on a weekday in the daytime (an hour or more left). Late night, the weekend, and the last hour keep the old path. The tone is light and a little literary. Emoji were not changed.
+- Pure-function checks 67 → 78 (pool completeness, at least 18 lines in each working category, weekday tone and its edges, a non-empty line in every slot, night vs day pools, a break taken from the break pool). See [Quotes](docs/quotes.md).
 
 ## 2026-11-16
 
-### 新增：通用多段不计入工时的休息
-- 原「午休不计入进度」泛化为 `breakPeriods`：每段有名称 / 起止 / 开关，可任意增删（午休、晚饭、下午茶…），零预置时间。
-- `Shift` 改为多段 `breaks`，`dayShift` 按班次裁剪、合并重叠段；`totalWork` / `breakElapsed` / `currentBreak` 同步支持。
-- 状态文案 `休息中（{段名}）🍚`，`sub` 显示已扣段数；周目标与周累计净工时自动跟随扣除。
-- 旧配置 `breakEnabled/breakStart/breakEnd` 自动迁移成第一段「午休」，用户现有 12:00–14:00 不丢；删段后重启不会复活。
-- 「作息」Tab 新增「不计入工时的时段」卡片（增删 / 编辑起止 / 开关），离屏渲染确认布局完整。
-- 纯函数自测 58 → 67 项；详见 [休息时段](docs/休息时段.md)。
+### Added: any number of breaks that don’t count
+- The old “don’t count lunch” became `breakPeriods`: each span has a name, a start, an end, and a switch. Add and delete freely (lunch, dinner, a tea break). No preset times.
+- `Shift` holds many `breaks`. `dayShift` clips them to the shift and merges overlaps. `totalWork`, `breakElapsed`, and `currentBreak` follow.
+- Status copy is “on a break ({name}) 🍚”. `sub` shows how many spans were removed. The week target and net weekly hours follow.
+- Old `breakEnabled` / `breakStart` / `breakEnd` migrate into a first span named `午休`. An existing 12:00–14:00 is kept. Deleting the span and relaunching does not bring it back.
+- The Hours tab has a card for these spans (add, delete, edit, switch). An offscreen render confirmed the layout.
+- Pure-function checks 58 → 67. See [Breaks](docs/breaks.md).
 
 ## 2026-11-13
 
-### 修复
-- 作息 Tab「上下班时间」行：`Text("上班")` / `Text("下班")` 曾被 HStack 压缩成竖排（看起来像乱码、挤占页面），改为两行布局 + `.lineLimit(1).fixedSize()`。
-- 所有 `DatePicker` 去掉强制 `.frame(width:)`，改用 `.fixedSize()` 保留内在宽度，避免时间/日期字段被裁切。
-- 设置面板高度 420pt → 480pt，适配两行布局与新增卡片后两个 Tab 都不需滚动。
+### Fixes
+- On Hours, the start/end row: `Text("上班")` / `Text("下班")` were crushed into a vertical stack by an `HStack` (it looked garbled and ate the page). Two rows, plus `.lineLimit(1).fixedSize()`.
+- Every `DatePicker` dropped a forced `.frame(width:)` and uses `.fixedSize()` so the intrinsic width is kept. Times and dates are no longer clipped.
+- Panel height 420pt → 480pt, so the two-row layout and the new cards don’t make either tab scroll.
 
-### 新增：周进度（当日 / 本周口径切换）
-- 新增第 4 个 Tab「周进度」：口径分段控件、每周总工时（自动求和 / 手动固定 Stepper）、本周累计净工时 / 目标 / 剩余 / 进度条。
-- `weekTargetSeconds` / `weekWorkedSeconds` / `weekProgress` / `displayProgress` 四个纯函数；周目标默认从本周作息规则自动求和，允许手动覆盖。
-- 菜单栏圆环与百分比可在两种口径切换：周模式环改为纯周进度弧、百分比 1 位小数、项宽 58→68pt；右键菜单可一键切换；悬浮窗保持当日进度不变。
-- 纯函数自测 46 → 58 项；详见 [周进度](docs/周进度.md)。
+### Added: week progress (today or this week)
+- A 4th tab, Week: a segmented mode control, the weekly total (automatic sum or a manual Stepper), and net hours / target / remaining / bar.
+- Four pure functions: `weekTargetSeconds`, `weekWorkedSeconds`, `weekProgress`, `displayProgress`. The target defaults to the sum of this week’s rules and can be overridden.
+- The menu-bar ring and percent switch modes. In week mode the ring is only the week arc, the percent has one decimal, and the item grows from 58pt to 68pt. The context menu toggles it. The floating panel stays on today.
+- Pure-function checks 46 → 58. See [Week progress](docs/week-progress.md).
 
-### 新增：通用作息规则
-- 做成**零硬编码时间、零预设星期**的配置化机制，任何人都能按自己的班表配置（否决了写死「周五 17:30」等个人化快捷按钮的方案）。
-- `WorkSchedule`（命名方案，纯模板）+ 三类绑定规则：全局默认 / 星期规则 / 日期覆盖；优先级「日期 > 星期 > 默认」，与现有补班 / 放假正交。
-- 界面：「作息」Tab 新增「作息方案」「每周规则」（默认折叠），总览 Tab 新增「今天下班时间」（默认收起，标题行显示当前下班时间；展开后可调整）。
-- 旧配置无新字段 → 解码为空，行为完全不变；纯函数自测 38 → 46 项。详见 [作息规则](docs/作息规则.md)。
+### Added: general schedule rules
+- A mechanism with **no hard-coded times and no preset weekdays**, so anyone can enter their own shift. Rejected: personal shortcuts such as a hard-coded “Friday 17:30”.
+- `WorkSchedule` (a named preset, a template only) plus three bindings: global default, weekday rule, date override. Priority is date > weekday > default, orthogonal to makeup work / days off.
+- UI: Hours gains Presets and Weekly rules (collapsed by default). Overview gains “off work today” (collapsed by default; the title row shows the current end; expand it to change it).
+- An old save with none of the new fields decodes empty and behaves the same. Pure-function checks 38 → 46. See [Schedule rules](docs/schedule.md).
 
 ## 2026-11-11
 
-### 结构与工程
-- `main.swift`（1798 行）拆为 14 个按职责分层的 Swift 文件（`App/` / `Model/` / `MenuBar/` / `UI/` / `Tests/`）；`build.sh` 改为 `find Sources -name '*.swift'` 收集全部文件编译。顶层可执行代码只留在 `main.swift`，根除全局变量按源码顺序初始化导致的 `--selftest` segfault。
-- 新增 [ARCHITECTURE.md](ARCHITECTURE.md)、[CHANGELOG.md](CHANGELOG.md)、LICENSE；README「关键实现」重写为结构化小节；3 份设计文档标注为历史决策记录。
-- 归档早期网页版与旧色点预览到 `../archive/`。
+### Structure
+- `main.swift` (1798 lines) became 14 Swift files by role (`App/`, `Model/`, `MenuBar/`, `UI/`, `Tests/`). `build.sh` compiles whatever `find Sources -name '*.swift'` returns. Top-level executable code stays in `main.swift`, which removed the `--selftest` segfault from globals initializing in source order.
+- Added [ARCHITECTURE.md](ARCHITECTURE.md), [CHANGELOG.md](CHANGELOG.md), and LICENSE. The README “implementation” section was rewritten as structured subsections. Three design docs were marked as historical decisions.
+- The early web page and the old dot preview moved to `../archive/`.
 
-### 界面
-- 设置面板按 Cursor / macOS 系统设置风格重做：分组标题在卡片外、白底细边框卡片、行间细线、黑白灰配色、每 Tab 大标题。
-- 所有开关改为系统复选框（`CheckRow`），取消蓝色胶囊 `.switch`。
-- 取消配色自定义：主色固定 `Color.primary`，语义色 `PanelColor` 提供浅/深两套值；数字、进度条、百分比、状态点全部单色无渐变。
-- 悬浮窗与设置面板统一为纯白底（不再用 `.ultraThinMaterial`）；小字改语义字体 + `@ScaledMetric` 支持 Dynamic Type；收缩态 emoji 换 `clock` SF Symbol。
+### Interface
+- Settings rebuilt in the Cursor / macOS System Settings style: titles outside the cards, white cards with a hairline, hairlines between rows, black / white / gray, a large title per tab.
+- Every switch is a system checkbox (`CheckRow`). The blue capsule `.switch` is gone.
+- No custom colors. The accent is `Color.primary`. `PanelColor` has a light set and a dark set. Digits, the bar, the percent, and the status dot are flat.
+- The floating panel and settings are plain white (no `.ultraThinMaterial`). Small type is semantic, with `@ScaledMetric` for Dynamic Type. The collapsed emoji is a `clock` SF Symbol.
 
-### 修复
-- `Store.timeError` 改为跨 Tab 统一可关闭错误横幅（此前登录自启失败在「显示」Tab 看不到反馈）。
-- 色板 / 工作日按钮 / 迷你视图由 `onTapGesture` 改为 `Button` + `.buttonStyle(.plain)`，补 VoiceOver label / value / `.isSelected`。
-- `Store.syncLaunchAtLogin()` 启动时与每次打开面板校正登录自启开关，与系统设置真实状态同步。
-- 纯函数自测 37 → **38 项**（新增登录自启状态同步断言）。
+### Fixes
+- `Store.timeError` is one dismissible banner on every tab (a launch-at-login failure used to be invisible off the Display tab).
+- Palette, weekday, and mini-view controls moved from `onTapGesture` to `Button` + `.buttonStyle(.plain)`, with VoiceOver label, value, and `.isSelected`.
+- `Store.syncLaunchAtLogin()` corrects the launch-at-login switch at startup and whenever the panel opens, against the real system state.
+- Pure-function checks 37 → **38** (the new launch-at-login sync assertion).
 
 ## 2026-11-10
 
-- 菜单栏新增「进度环」档：自绘细圆环 + 右下四段阶段色点 + 右侧百分比；环从 12 点顺时针填充净工作进度，状态靠形态编码（色弱友好）。
-- 点击高亮回归系统原生 `NSStatusBarButton`（`RingStatusView` 作为子视图、`hitTest` 穿透），删掉自绘高亮与 `mouseDown` 接管，编译废弃警告消失。
-- 时间模型完善：跨零点班次、午休扣除净工时、节假日 / 调休按日期覆盖、周五下班后跨周末倒数修正。
-- 配色经历多轮迭代（低饱和预设 → apple.com 风格 → 系统强调色 → 最终固定黑白灰）。
-- 设置面板收敛为 3 个 Tab + 分组卡片 + 「高级」折叠（渐进式披露）。
+- A ring style in the menu bar: a thin ring, a four-step dot at the lower right, and a percent. The ring fills clockwise from 12 o’clock with net progress. State is shape (readable without color).
+- Click highlight is the system `NSStatusBarButton` again (`RingStatusView` is a subview, `hitTest` passes events through). The hand-drawn highlight and the `mouseDown` takeover are gone, and so is the deprecation warning.
+- Time model: overnight shifts, lunch removed from net time, per-date holiday / makeup overrides, and the Friday-across-the-weekend countdown.
+- Color went through several rounds (low-saturation presets → an apple.com look → the system accent → fixed black, white, and gray).
+- Settings settled on 3 tabs, grouped cards, and a collapsed Advanced section.
 
 ## 2026-11-02 ~ 11-05
 
-- 从早期 HTML 网页版改为 macOS 原生菜单栏应用：`LSUIElement`（无 Dock 图标）、悬浮窗、隐身 / 收缩、全局热键 ⌃⌥⌘H、单实例、`UserDefaults` 持久化。
-- 早期网页版保留在 `../archive/下班倒数计时器.html`，可在别的电脑当备用。
+- The early HTML page became a native menu-bar app: `LSUIElement` (no Dock icon), a floating panel, hide / collapse, the global hotkey ⌃⌥⌘H, a single instance, and `UserDefaults`.
+- The early page is kept at `../archive/下班倒数计时器.html` as a spare for another computer.

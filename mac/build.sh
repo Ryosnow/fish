@@ -34,6 +34,9 @@ xcrun swiftc -swift-version 5 -O -target arm64-apple-macosx13.0 \
   -o "$CONTENTS/MacOS/OffWorkCountdown" "${SWIFT_FILES[@]}"
 cp "$HERE/Info.plist" "$CONTENTS/Info.plist"
 plutil -lint "$CONTENTS/Info.plist"
+if [ -d "$HERE/Resources" ]; then
+  cp -R "$HERE/Resources/." "$CONTENTS/Resources/"
+fi
 
 echo "▸ 3/4 签名"
 codesign --force --sign - --identifier com.rumor.offwork-countdown "$APP"

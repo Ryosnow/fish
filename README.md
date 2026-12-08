@@ -1,14 +1,26 @@
+[中文](README.zh-CN.md)
+
 # fish
 
-一个 macOS 原生的下班倒数计时器（摸鱼专用 🐟）。
+A native macOS countdown to the end of the workday.
 
-常驻菜单栏 + 可置顶的悬浮小窗。纯 Swift / SwiftUI + AppKit，离线运行、不上传任何数据；天气为可选联网功能（手填城市，默认关闭）。
+It lives in the menu bar, with an optional floating panel you can keep above other windows. Swift / SwiftUI + AppKit. It runs offline and does not upload data. Weather is an optional network feature (you type the city; it is off by default).
 
-![早期进度环与四段色点](archive/进度环色点示意.png)
+## Language
 
-> 上图是历史归档的早期预览。当前界面为黑白灰固定配色、无自定义颜色。
+The UI follows the macOS preferred-language list unless Settings chooses a language. System is the default: Chinese when the first language starts with `zh`, otherwise English. English is the fallback and the source language. The choices are System, English, and 中文. Those last two labels stay as written, so you can switch back.
 
-## 快速开始
+The bundle display name is `Off Work` in English and `下班倒计时` in Chinese, from `mac/Resources/en.lproj/InfoPlist.strings` and `mac/Resources/zh-Hans.lproj/InfoPlist.strings`. The built app folder stays `下班倒计时.app`.
+
+Quotes, weather phrases, menus, settings, tooltips, and accessibility labels are localized. Names you type (schedule names, break names such as the migrated `午休`) stay as stored and are not translated.
+
+Docs are English by default. Chinese copies use a `.zh-CN.md` suffix, or `mac/docs/zh-CN/` for the module docs. This file’s Chinese copy is [README.zh-CN.md](README.zh-CN.md).
+
+![Early ring and four-step dot](archive/进度环色点示意.png)
+
+> That image is an archived early preview. The current UI is fixed black, white, and gray, with no custom colors.
+
+## Quick start
 
 ```bash
 git clone https://github.com/Ryosnow/fish.git
@@ -16,70 +28,71 @@ cd fish/mac
 ./build.sh
 ```
 
-构建产物为仓库根目录的 `下班倒计时.app`，双击即可运行（已 ad-hoc 签名）。**不入库**：`.gitignore` 已忽略 `*.app/` 与 `*.icns`。
+The build writes `下班倒计时.app` at the repo root. Double-click to run (ad-hoc signed). **Not committed**: `.gitignore` ignores `*.app/` and `*.icns`.
 
-**要求**：macOS 13+，Xcode 或 Command Line Tools（`swiftc`、`iconutil`、`sips`、`codesign`、`plutil`）。
+**Requires**: macOS 13+, plus Xcode or the Command Line Tools (`swiftc`, `iconutil`, `sips`, `codesign`, `plutil`).
 
-## 功能
+## Features
 
-- **菜单栏进度环**（默认）：14pt 细圆环按今日净工作进度填充，右下角四段纯色色点——0–25% 绿 `#5BAE84`、25–50% 黄 `#DFC25E`、50–75% 橙 `#E0A355`、75–100% 正红 `#FF2D2D`；右侧可选百分比。也可切到「精简」/「完整」文字档
-- **悬浮窗**：纯白底、`NSFloatingWindowLevel` + 跨所有桌面空间，全屏应用下也可见；可拖动、位置自动记住、可收缩成 46×30 小图标
-- **四种状态**：上班前 / 工作中 / 已下班 / 休息日（显示距下次上班还有多久）
-- **作息**：上下班时间、任意工作日、**跨零点班次**、午休不计入进度、**节假日 / 调休按日期覆盖**
-- **外观**：黑白灰固定配色（自动适配深浅模式），3 Tab 设置面板（总览 / 作息 / 显示），系统原生复选框
-- **隐私**：⌃⌥⌘H 一键隐身（悬浮窗消失、菜单栏只剩极淡空心环），另有「隐身 30 分钟」自动恢复
-- **通用作息规则**（零硬编码时间）：可自定义命名作息方案、给任意星期绑定规则，或在总览页一键临时调整「今天下班时间」；优先级「今天 > 星期 > 全局默认」，与补班 / 放假正交。详见 [mac/docs/作息规则.md](mac/docs/作息规则.md)
-- **周进度**：新增「周进度」Tab，菜单栏圆环与百分比可在「当日 / 本周」口径间切换；每周总工时默认按本周作息自动求和、也可手填固定小时数，右键菜单一键切换。悬浮窗始终显示当日进度。详见 [mac/docs/周进度.md](mac/docs/周进度.md)
-- **不计入工时的时段**：可任意添加午休 / 晚饭等休息段，每段独立开关与起止，进度、倒计时状态、周工时一并扣除；旧版午休设置自动迁移。详见 [mac/docs/休息时段.md](mac/docs/休息时段.md)
-- **场景化语录**：悬浮窗按休息日 / 上班前 / 距下班各阶段 / 休息中 / 深夜等 11 类共 182 条短句每分钟轮换，工作日白天另按星期几给 5 组不同语气，详见 [mac/docs/语录.md](mac/docs/语录.md)
-- **天气（可选）**：总览页一行当前天气，菜单栏 hover 也显示；「显示」Tab 手填城市后走 Open-Meteo 免费 API，无需定位权限 / 账号 / API key，默认关闭、失败静默降级。详见 [mac/docs/天气.md](mac/docs/天气.md)
-- 登录时启动（自动与系统设置同步）、下班提示音、透明度
+- **Menu-bar ring** (default): a 14pt ring fills with today’s net work progress. A four-step dot sits at the lower right — 0–25% green `#5BAE84`, 25–50% yellow `#DFC25E`, 50–75% orange `#E0A355`, 75–100% red `#FF2D2D`. An optional percent sits to the right. You can switch to a short or full text style instead.
+- **Floating panel**: plain white, `NSFloatingWindowLevel`, visible on all desktop spaces, including over full-screen apps. Drag it; the position is remembered. It can collapse to a 46×30 icon.
+- **Four phases**: before work, working, off for the day, and a day off (shows how long until the next shift).
+- **Hours**: start and end, any set of weekdays, **overnight shifts**, lunch excluded from progress, and **per-date holiday / makeup-work overrides**.
+- **Appearance**: fixed black, white, and gray (follows light and dark mode), system checkboxes. Today stays in the menu popover. Settings is a separate window. Language is in that window.
+- **Privacy**: ⌃⌥⌘H hides everything at once (the panel goes away and the menu bar keeps only a very faint ring). “Hide for 30 minutes” restores itself.
+- **Schedule rules** (no hard-coded times): name your own presets, bind a weekday to one, or override “off work today” from the Today page. Priority is today > weekday > global default, orthogonal to makeup-work / day-off marks. See [mac/docs/schedule.md](mac/docs/schedule.md).
+- **Week progress**: a Week card on Settings. The menu-bar ring and percent can show today or this week. The weekly total defaults to the sum of this week’s schedule, or you can type a fixed number of hours. The right-click menu switches the mode. The floating panel always shows today. See [mac/docs/week-progress.md](mac/docs/week-progress.md).
+- **Breaks that don’t count**: add as many as you want (lunch, dinner, …), each with its own switch and times. Progress, countdown state, and weekly hours all subtract them. The old lunch setting migrates automatically. See [mac/docs/breaks.md](mac/docs/breaks.md).
+- **Quotes**: the floating panel rotates one line a minute across 11 categories (182 lines) for day off, before work, slices of the shift, a break, and late night. Weekday daytime adds 5 tones (14 each). English and Chinese pools have the same counts. See [mac/docs/quotes.md](mac/docs/quotes.md).
+- **Weather (optional)**: one line on Today, and on the menu-bar tooltip. Type a city on the Settings page. Open-Meteo, no location permission, account, or API key. Off by default; failure shows nothing. See [mac/docs/weather.md](mac/docs/weather.md).
+- Launch at login (kept in sync with System Settings), an off-work sound, and panel opacity.
 
-## 操作
+## Controls
 
-| 操作 | 说明 |
+| Action | What it does |
 | --- | --- |
-| 左键点菜单栏 | 打开详情与设置面板 |
-| 右键点菜单栏 / 悬浮窗 | 快捷菜单（收缩、隐身、紧凑模式等） |
-| `⌃⌥⌘H` | 一键隐身 / 恢复（系统级热键，无需辅助功能权限） |
-| 拖动悬浮窗 | 移动位置，重启后保留 |
-| 悬浮窗右上角 `−` | 收缩成小图标，点一下展开 |
+| Left-click the menu bar | Open the panel |
+| Right-click the menu bar or the panel | Shortcut menu (collapse, hide, compact, …) |
+| `⌃⌥⌘H` | Hide or show (system hotkey; no Accessibility permission) |
+| Drag the panel | Move it; the position survives a restart |
+| `−` on the panel | Collapse to the small icon; click to expand |
 
-## 目录
+## Layout
 
-| 路径 | 说明 |
+| Path | What it is |
 | --- | --- |
-| `mac/Sources/` | 14 个按职责分层的 Swift 文件；`main.swift` 只放启动入口与 CLI 分支 |
-| [mac/ARCHITECTURE.md](mac/ARCHITECTURE.md) | **项目架构**：分层、数据流、生命周期、设计决策、技术债 |
-| [mac/README.md](mac/README.md) | 源码说明：构建、目录、逐模块实现、改默认值 |
-| [mac/CHANGELOG.md](mac/CHANGELOG.md) | 版本与时间线 |
-| `mac/Info.plist` | 应用配置（`LSUIElement`，不显示 Dock 图标） |
-| `mac/build.sh` | 生成图标 → 收集全部 `.swift` 编译 → 打包 → ad-hoc 签名 → 自检 |
-| `mac/make_icon.py` | 纯 Python 标准库生成 App 图标 |
-| `mac/docs/` | 9 份模块级项目文档（进度环 / 界面与可访问性 / 项目结构 / 作息规则 / 周进度 / 休息时段 / 语录 / 天气 / 维护指南）+ [索引](mac/docs/README.md) |
-| [mac/docs/维护指南.md](mac/docs/维护指南.md) | 接手流程：项目位置、构建发布、代码结构、测试、常见坑、文档体系 |
-| [mac/docs/天气.md](mac/docs/天气.md) | 可选天气：手填城市、Open-Meteo、总览与 hover、隐私与降级 |
-| [mac/docs/语录.md](mac/docs/语录.md) | 悬浮窗轮换短句：11 类 182 条、挑选逻辑与风格约定 |
-| [mac/docs/休息时段.md](mac/docs/休息时段.md) | 通用多段不计入工时的休息、裁剪合并与旧配置迁移 |
-| [mac/docs/周进度.md](mac/docs/周进度.md) | 当日 / 本周进度口径切换、周工时自动求和与手动覆盖 |
-| [mac/docs/作息规则.md](mac/docs/作息规则.md) | 通用配置化作息：方案库 / 星期规则 / 今天调整 |
-| `archive/` | 早期网页版与旧配色预览，非当前交付物 |
+| `mac/Sources/` | 19 Swift files by role, including `Model/L10n.swift`, `Model/Quotes.swift`, and `UI/SettingsView.swift`. `main.swift` is only the launch path and the CLI branches |
+| [mac/ARCHITECTURE.md](mac/ARCHITECTURE.md) | **Architecture**: layers, data flow, lifecycle, decisions, debt |
+| [mac/README.md](mac/README.md) | Source notes: build, layout, module notes, changing defaults |
+| [mac/CHANGELOG.md](mac/CHANGELOG.md) | Versions and timeline |
+| [USER_GUIDE.md](USER_GUIDE.md) | How to use it (Chinese note: [下班倒数计时器.md](下班倒数计时器.md)) |
+| `mac/Info.plist` | App config (`LSUIElement`, no Dock icon) |
+| `mac/build.sh` | Icon, compile every `.swift`, package, ad-hoc sign, self-check |
+| `mac/make_icon.py` | App icon from the Python standard library |
+| `mac/docs/` | 9 module docs (ring, interface, structure, schedule, week progress, breaks, quotes, weather, maintenance) plus the [index](mac/docs/README.md) |
+| [mac/docs/maintenance.md](mac/docs/maintenance.md) | Handoff: where the project lives, build and release, tests, pitfalls |
+| [mac/docs/weather.md](mac/docs/weather.md) | Optional weather: typed city, Open-Meteo, Overview and hover, privacy |
+| [mac/docs/quotes.md](mac/docs/quotes.md) | Rotating lines: 11 categories, 182 lines, how a line is picked |
+| [mac/docs/breaks.md](mac/docs/breaks.md) | Many breaks excluded from work time, clipping, migration |
+| [mac/docs/week-progress.md](mac/docs/week-progress.md) | Today vs this week, automatic weekly total, manual override |
+| [mac/docs/schedule.md](mac/docs/schedule.md) | Presets, weekday rules, today-only override |
+| `archive/` | Early web page and old color preview. Not the current app |
 
-## 自检
+## Self-check
 
-`build.sh` 会自动运行三项：
+`build.sh` runs three checks:
 
 ```bash
 ./下班倒计时.app/Contents/MacOS/OffWorkCountdown --version-check
 ./下班倒计时.app/Contents/MacOS/OffWorkCountdown --hotkey-check
-./下班倒计时.app/Contents/MacOS/OffWorkCountdown --selftest   # 38 项纯函数回归测试
+./下班倒计时.app/Contents/MacOS/OffWorkCountdown --selftest   # 98 pure-function checks
 ```
 
-覆盖跨零点 / 午休 / 调休 / 跨周末 / 周五下班 / 进度环形态 / 色点四档与边界 / 菜单栏百分比 / 登录自启状态同步 / 旧配置兼容等，失败直接退出非 0。
+They cover overnight shifts, lunch, makeup work, weekends, Friday clock-out, ring shapes, the four dot steps and their boundaries, the menu-bar percent, launch-at-login sync, and old prefs. A failure exits non-zero. The self-test covers both languages.
 
-## 备注
+## Notes
 
-- 设置保存在 `UserDefaults`（`com.rumor.offwork-countdown`）的单个 JSON，新增字段对旧配置向后兼容
-- 应用不联网，**法定节假日与调休日期需在设置里逐日手动标记**（不内置未经核实的数据）
-- 移动 `.app` 后请把「登录时启动」关掉再打开一次以刷新路径
-- 本人私有项目，许可见 [mac/LICENSE](mac/LICENSE)（未选开源协议）
+- Settings live in one JSON blob in `UserDefaults` (`com.rumor.offwork-countdown`). New fields stay compatible with old saves.
+- The app does not ship unverified holiday dates. Mark makeup days and days off yourself (a few days a year).
+- If you move the `.app`, turn “launch at login” off and on once so the path refreshes.
+- Private project. The license note is [mac/LICENSE](mac/LICENSE) (no open-source license chosen).

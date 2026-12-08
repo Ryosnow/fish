@@ -62,13 +62,14 @@ struct Prefs: Codable {
     // 天气（可选、默认关闭）：手填城市名，Open-Meteo 免费 API，无定位权限
     var weatherEnabled: Bool = false
     var weatherCity: String = ""
+    var language: Int = 0              // 0 跟随系统 / 1 英文 / 2 中文
 
     private enum CodingKeys: String, CodingKey {
         case start, end, workdays, showPanel, compact, alwaysOnTop, sound, theme,
              launchAtLogin, panelOpacity, panelOrigin, palette, customHex,
              collapsed, stealth, stealthUntil, breakEnabled, breakStart, breakEnd,
              breakPeriods, dayOverrides, schedules, weekdayRules, dateOverrides, menuStyle, menuPercent,
-             progressMode, weeklyTargetHours, weatherEnabled, weatherCity
+             progressMode, weeklyTargetHours, weatherEnabled, weatherCity, language
     }
 
     init() {}
@@ -113,6 +114,7 @@ struct Prefs: Codable {
         weeklyTargetHours = try c.decodeIfPresent(Double.self, forKey: .weeklyTargetHours)
         weatherEnabled = try c.decodeIfPresent(Bool.self, forKey: .weatherEnabled) ?? false
         weatherCity = try c.decodeIfPresent(String.self, forKey: .weatherCity) ?? ""
+        language = try c.decodeIfPresent(Int.self, forKey: .language) ?? 0
     }
 
     func validated() -> Prefs {
@@ -150,6 +152,7 @@ struct Prefs: Codable {
         if p.progressMode != 0 && p.progressMode != 1 { p.progressMode = 0 }
         if let h = p.weeklyTargetHours, !(h > 0 && h <= 168) { p.weeklyTargetHours = nil }
         p.weatherCity = p.weatherCity.trimmingCharacters(in: .whitespacesAndNewlines)
+        if p.language < 0 || p.language > 2 { p.language = 0 }
         return p
     }
 }

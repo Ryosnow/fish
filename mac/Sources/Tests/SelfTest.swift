@@ -15,7 +15,9 @@ func runSelfTest() {
         var x = Prefs(); modify(&x); return x.validated()
     }
     var failures = 0
+    var cases = 0
     func check(_ name: String, _ ok: Bool, _ detail: String = "") {
+        cases += 1
         if ok { print("  ✓ \(name) \(detail)") }
         else { print("  ✗ \(name) \(detail)"); failures += 1 }
     }
@@ -39,7 +41,7 @@ func runSelfTest() {
     let f = computeState(d(2026, 11, 2, 15, 27, 30), withBreak)
     check("午休扣减进度", abs(f.progress - 0.6823) < 0.002, String(format: "%.4f", f.progress))
     let g = computeState(d(2026, 11, 2, 12, 30), withBreak)
-    check("午休中状态", g.title.contains("午休") && g.quote.contains("休息"), g.title)
+    check("午休中状态", g.title.contains("午休") && QUOTES["break"]!.contains(g.quote), g.title)
 
     let night = cfg { $0.start = "22:00"; $0.end = "06:00" }
     let h = computeState(d(2026, 11, 4, 2, 0), night) // 周三凌晨，属于周二的夜班
@@ -60,7 +62,7 @@ func runSelfTest() {
 
     let none = cfg { $0.workdays = [] }
     let l = computeState(d(2026, 11, 2, 15, 0), none)
-    check("无工作日", l.phase == .rest && l.label == "永远不用上班", l.label)
+    check("无工作日", l.phase == .rest && l.label == L10n.t("No shifts scheduled", "永远不用上班"), l.label)
 
     // 跨周末：周五下班瞬间必须仍是「已下班」，不能误判成休息日
     let fri = computeState(d(2026, 11, 6, 18, 0), cfg())
@@ -71,8 +73,8 @@ func runSelfTest() {
           "\(sat.phase) \(sat.digits)")
 
     check("精简菜单栏只到分钟", a.menuShort == "2:32" && a.menu == "🕕 02:32:30", a.menuShort)
-    check("精简菜单栏下班", e.menuShort == "下班", e.menuShort)
-    check("精简菜单栏休息日", b.menuShort == "休息" && shortMinutes("00:03:12") == "0:03", b.menuShort)
+    check("精简菜单栏下班", e.menuShort == L10n.t("Off", "下班"), e.menuShort)
+    check("精简菜单栏休息日", b.menuShort == L10n.t("Rest", "休息") && shortMinutes("00:03:12") == "0:03", b.menuShort)
     let iconNames = ["clock.fill", "checkmark.circle.fill", "moon.fill"]
     check("三态图标映射",
           statusIconName(a.phase) == iconNames[0] &&
@@ -161,7 +163,8 @@ func runSelfTest() {
           && decoded?.schedules.isEmpty == true && decoded?.weekdayRules.isEmpty == true
           && decoded?.dateOverrides.isEmpty == true
           && decoded?.progressMode == 0 && decoded?.weeklyTargetHours == nil
-          && decoded?.weatherEnabled == false && decoded?.weatherCity.isEmpty == true, "")
+          && decoded?.weatherEnabled == false && decoded?.weatherCity.isEmpty == true
+          && decoded?.language == 0, "")
 
     check("登录自启状态同步 任一启用即为开",
           launchAtLoginEnabled(systemRegistered: true, plistExists: false)
@@ -327,14 +330,58 @@ func runSelfTest() {
     // 天气纯函数
     check("天气 WMO 代码映射",
           weatherSymbol(0) == "sun.max.fill" && weatherSymbol(95) == "cloud.bolt.rain.fill"
-          && weatherDescription(0) == "晴" && weatherDescription(95) == "雷雨", "")
+          && weatherDescription(0) == L10n.t("Clear", "晴")
+          && weatherDescription(95) == L10n.t("Thunderstorm", "雷雨"), "")
     let wx = Weather(temperature: 22.4, code: 2, city: "深圳", high: 26, low: 17)
-    check("天气 文案格式", weatherText(wx) == "22° 多云 · 深圳（17–26°）", weatherText(wx))
-    check("天气 hover 文案", weatherTooltip(wx) == "今天 22° 多云 · 深圳（17–26°）", "")
-    check("天气 主文案", weatherPrimary(wx) == "22° 多云", weatherPrimary(wx))
-    check("天气 副文案", weatherSecondary(wx) == "深圳（17–26°）", weatherSecondary(wx))
+    check("天气 文案格式", weatherText(wx) == L10n.t("22° Cloudy · 深圳 (17–26°)", "22° 多云 · 深圳（17–26°）"), weatherText(wx))
+    check("天气 hover 文案", weatherTooltip(wx) == L10n.t("Today ", "今天 ") + weatherText(wx), "")
+    check("天气 主文案", weatherPrimary(wx) == L10n.t("22° Cloudy", "22° 多云"), weatherPrimary(wx))
+    check("天气 副文案", weatherSecondary(wx) == L10n.t("深圳 (17–26°)", "深圳（17–26°）"), weatherSecondary(wx))
+
+    let savedLang = L10n.lang
+    for lang in [L10n.Lang.en, L10n.Lang.zh] {
+        L10n.lang = lang
+        let off = computeState(d(2026, 11, 2, 20, 15), cfg())
+        let restDay = computeState(d(2026, 11, 1, 11, 0), cfg())
+        let noWork = computeState(d(2026, 11, 2, 15, 0), cfg { $0.workdays = [] })
+        if lang == .en {
+            check("en 下班文案", off.menuShort == "Off" && off.menu == "✅ Off", off.menu)
+            check("en 休息文案", restDay.menuShort == "Rest" && restDay.menu == "🎉 Day off", restDay.menu)
+            check("en 无班文案", noWork.label == "No shifts scheduled", noWork.label)
+            check("en 天气文案", weatherText(wx) == "22° Cloudy · 深圳 (17–26°)", weatherText(wx))
+        } else {
+            check("zh 下班文案", off.menuShort == "下班" && off.menu == "✅ 下班啦", off.menu)
+            check("zh 休息文案", restDay.menuShort == "休息" && restDay.menu == "🎉 休息日", restDay.menu)
+            check("zh 无班文案", noWork.label == "永远不用上班", noWork.label)
+            check("zh 天气文案", weatherText(wx) == "22° 多云 · 深圳（17–26°）", weatherText(wx))
+        }
+        let longKeys = ["far", "mid", "hour", "minutes", "final", "night"]
+        check("\(lang) 语录池形状",
+              QUOTES.count == quotesZH.count && QUOTES.count == 11
+              && longKeys.allSatisfy { (QUOTES[$0]?.count ?? 0) >= 18 && QUOTES[$0]?.count == quotesZH[$0]?.count }
+              && WEEKDAY_QUOTES.count == 5
+              && WEEKDAY_QUOTES.allSatisfy { weekdayQuotesZH[$0.key]?.count == $0.value.count && $0.value.count == 14 },
+              QUOTES.map { "\($0.key):\($0.value.count)" }.sorted().joined(separator: " "))
+    }
+    L10n.lang = savedLang
+
+    let langBefore = L10n.lang
+    L10n.apply(1)
+    check("语言 强制英文", L10n.lang == .en && L10n.t("Off", "下班") == "Off", "")
+    L10n.apply(2)
+    check("语言 强制中文", L10n.lang == .zh && L10n.t("Off", "下班") == "下班", "")
+    L10n.apply(0)
+    let systemZh = (Locale.preferredLanguages.first ?? "en").hasPrefix("zh")
+    check("语言 跟随系统", L10n.lang == (systemZh ? .zh : .en), "")
+    var clamped = Prefs()
+    clamped.language = 9
+    var round = Prefs()
+    round.language = 2
+    let back = (try? JSONEncoder().encode(round)).flatMap { try? JSONDecoder().decode(Prefs.self, from: $0) }
+    check("语言 越界回落", clamped.validated().language == 0 && back?.language == 2, "")
+    L10n.lang = langBefore
 
     if failures > 0 { print("SELFTEST FAILED: \(failures) case(s)"); exit(1) }
-    print("SELFTEST PASSED (85 cases)")
+    print("SELFTEST PASSED (\(cases) cases)")
 }
 

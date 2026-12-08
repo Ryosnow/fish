@@ -52,10 +52,11 @@ func shortMinutes(_ s: String) -> String {
 func human(_ t: TimeInterval) -> String {
     let mins = max(0, Int(t / 60))
     let h = mins / 60, m = mins % 60
-    return h > 0 ? "\(h) 小时 \(m) 分" : "\(m) 分钟"
+    if h > 0 { return L10n.t("\(h) hr \(m) min", "\(h) 小时 \(m) 分") }
+    return L10n.t("\(m) min", "\(m) 分钟")
 }
 
-let WEEKDAY_QUOTES: [Int: [String]] = [
+let weekdayQuotesZH: [Int: [String]] = [
     2: [
         "周一先把脑子开机，手可以先不动 🧠",
         "一周从最慢的那格开始，没关系 🐌",
@@ -159,7 +160,7 @@ struct CountdownState {
     var menuShort: String  // 精简菜单栏文案
 }
 
-let QUOTES: [String: [String]] = [
+let quotesZH: [String: [String]] = [
     "rest": [
         "今天不用上班，睡到自然醒才是正经事 🛌",
         "休息日请勿打开工作群，违者罚款一顿火锅 🍲",
@@ -566,14 +567,16 @@ func workingQuote(_ remain: TimeInterval, _ now: Date) -> String {
 
 func computeState(_ now: Date, _ p: Prefs) -> CountdownState {
     let cal = Calendar.current
-    let weekdayCN = ["日", "一", "二", "三", "四", "五", "六"]
     let all = shifts(around: now, p)
     let nxt = nextWorkStart(now, p)
 
     func nextStartText(_ n: Date?) -> String {
-        guard let n else { return "没有排班" }
+        guard let n else { return L10n.t("Nothing scheduled", "没有排班") }
         let c = cal.dateComponents([.month, .day, .weekday], from: n)
-        return "\(c.month ?? 1) 月 \(c.day ?? 1) 日（周\(weekdayCN[(c.weekday ?? 1) - 1])）\(hhmmString(n))"
+        let name = L10n.weekdayName((c.weekday ?? 1) - 1)
+        let clock = hhmmString(n)
+        return L10n.t("\(c.month ?? 1)/\(c.day ?? 1) (\(name)) \(clock)",
+                       "\(c.month ?? 1) 月 \(c.day ?? 1) 日（\(name)）\(clock)")
     }
 
     // 1. 正在班上（含跨零点班次）
@@ -588,17 +591,22 @@ func computeState(_ now: Date, _ p: Prefs) -> CountdownState {
             if progress > 1 { progress = 1 }
         }
         let activeBreak = sh.currentBreak(at: now)
-        let breakName = activeBreak?.name ?? "休息"
+        let breakName = activeBreak?.name ?? L10n.t("break", "休息")
         let activeCount = p.breakPeriods.filter { $0.enabled }.count
-        let breakTitle = activeBreak == nil ? "摸鱼进行中 🐟" : "休息中（" + breakName + "）🍚"
+        let breakTitle = activeBreak == nil
+            ? L10n.t("Slacking away 🐟", "摸鱼进行中 🐟")
+            : L10n.t("Break (\(breakName)) 🍚", "休息中（\(breakName)）🍚")
+        let breakNote = activeCount > 0
+            ? L10n.t(" (\(activeCount) breaks excluded)", "（已扣 \(activeCount) 段休息）")
+            : ""
         return CountdownState(
             phase: .working, title: breakTitle,
-            label: "距离下班还有", digits: digits(remain), progress: progress,
-            sub: "已工作 \(human(elapsed)) · 今日共 \(human(total))" +
-                 (activeCount > 0 ? "（已扣 \(activeCount) 段休息）" : ""),
+            label: L10n.t("Until you're off", "距离下班还有"), digits: digits(remain), progress: progress,
+            sub: L10n.t("Worked \(human(elapsed)) · \(human(total)) today",
+                        "已工作 \(human(elapsed)) · 今日共 \(human(total))") + breakNote,
             quote: activeBreak != nil ? pick(QUOTES["break"]!, now) : workingQuote(remain, now),
-            menu: activeBreak != nil ? "🍚 休息中" : "🕕 \(digits(remain))",
-            menuShort: activeBreak != nil ? "休息" : shortMinutes(digits(remain)))
+            menu: activeBreak != nil ? L10n.t("🍚 Break", "🍚 休息中") : "🕕 \(digits(remain))",
+            menuShort: activeBreak != nil ? L10n.t("Rest", "休息") : shortMinutes(digits(remain)))
     }
 
     let lastEnd = all.filter { $0.end <= now }.map { $0.end }.max()
@@ -612,41 +620,53 @@ func computeState(_ now: Date, _ p: Prefs) -> CountdownState {
        now.timeIntervalSince(le) <= ns.timeIntervalSince(now) {
         let off = now.timeIntervalSince(le)
         return CountdownState(
-            phase: .off, title: "下班啦！🎉", label: "已经下班",
+            phase: .off, title: L10n.t("You're off! 🎉", "下班啦！🎉"),
+            label: L10n.t("Already off", "已经下班"),
             digits: digits(off), progress: 1,
-            sub: "今日任务已结束 · 下次上班 " + nextStartText(nxt) + " · 快回家吧",
+            sub: L10n.t("Done for today · Next shift ", "今日任务已结束 · 下次上班 ")
+                + nextStartText(nxt) + L10n.t(" · Head home", " · 快回家吧"),
             quote: off > 4 * 3600 ? pick(QUOTES["late"]!, now) : pick(QUOTES["off"]!, now),
-            menu: "✅ 下班啦", menuShort: "下班")
+            menu: L10n.t("✅ Off", "✅ 下班啦"), menuShort: L10n.t("Off", "下班"))
     }
 
     // 3. 休息日（含被标记为「放假」的工作日）
     if !isWorkday(cal.startOfDay(for: now), p) {
         return CountdownState(
-            phase: .rest, title: "今天不用上班 🎉",
-            label: nxt == nil ? "永远不用上班" : "距离下次上班还有",
+            phase: .rest, title: L10n.t("Day off 🎉", "今天不用上班 🎉"),
+            label: nxt == nil ? L10n.t("No shifts scheduled", "永远不用上班")
+                              : L10n.t("Until the next shift", "距离下次上班还有"),
             digits: nxt.map { digits($0.timeIntervalSince(now)) } ?? "--:--:--",
             progress: 0,
-            sub: nxt.map { _ in "下次上班：" + nextStartText(nxt) } ?? "你把所有工作日都取消了，恭喜 🎊",
-            quote: pick(QUOTES["rest"]!, now), menu: "🎉 休息日", menuShort: "休息")
+            sub: nxt.map { _ in L10n.t("Next shift: ", "下次上班：") + nextStartText(nxt) }
+                ?? L10n.t("You cancelled every workday. Congratulations 🎊", "你把所有工作日都取消了，恭喜 🎊"),
+            quote: pick(QUOTES["rest"]!, now),
+            menu: L10n.t("🎉 Day off", "🎉 休息日"), menuShort: L10n.t("Rest", "休息"))
     }
 
     // 4. 上班前
     if let ns = nextStart {
+        let days = workdaysThisWeek(now, p)
         return CountdownState(
-            phase: .before, title: "还没上班，先别急 ☕", label: "距离上班还有",
+            phase: .before, title: L10n.t("Not at work yet ☕", "还没上班，先别急 ☕"),
+            label: L10n.t("Until work starts", "距离上班还有"),
             digits: digits(ns.timeIntervalSince(now)), progress: 0,
-            sub: "今天 \(hhmmString(ns)) 上班 · 本周共 \(workdaysThisWeek(now, p)) 个工作日",
+            sub: L10n.t("Starts \(hhmmString(ns)) · \(days) workdays this week",
+                        "今天 \(hhmmString(ns)) 上班 · 本周共 \(days) 个工作日"),
             quote: pick(QUOTES["before"]!, now),
-            menu: "☕ \(hhmmString(ns)) 上班",
+            menu: L10n.t("☕ \(hhmmString(ns)) start", "☕ \(hhmmString(ns)) 上班"),
             menuShort: shortMinutes(digits(ns.timeIntervalSince(now))))
     }
 
     // 兜底
     return CountdownState(
-        phase: .rest, title: "今天不用上班 🎉", label: "距离下次上班还有",
+        phase: .rest, title: L10n.t("Day off 🎉", "今天不用上班 🎉"),
+        label: L10n.t("Until the next shift", "距离下次上班还有"),
         digits: nxt.map { digits($0.timeIntervalSince(now)) } ?? "--:--:--",
-        progress: 0, sub: nxt.map { _ in "下次上班：" + nextStartText(nxt) } ?? "没有排班",
-        quote: pick(QUOTES["rest"]!, now), menu: "🎉 休息日", menuShort: "休息")
+        progress: 0,
+        sub: nxt.map { _ in L10n.t("Next shift: ", "下次上班：") + nextStartText(nxt) }
+            ?? L10n.t("Nothing scheduled", "没有排班"),
+        quote: pick(QUOTES["rest"]!, now),
+        menu: L10n.t("🎉 Day off", "🎉 休息日"), menuShort: L10n.t("Rest", "休息"))
 }
 
 /// 菜单栏三态图标：全部用填充型 SF Symbol，单色模板渲染、跟随菜单栏明暗

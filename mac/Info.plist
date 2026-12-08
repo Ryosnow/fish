@@ -3,9 +3,9 @@
 <plist version="1.0">
 <dict>
 	<key>CFBundleName</key>
-	<string>下班倒计时</string>
+	<string>Off Work</string>
 	<key>CFBundleDisplayName</key>
-	<string>下班倒计时</string>
+	<string>Off Work</string>
 	<key>CFBundleIdentifier</key>
 	<string>com.rumor.offwork-countdown</string>
 	<key>CFBundleExecutable</key>
@@ -19,7 +19,12 @@
 	<key>CFBundleIconFile</key>
 	<string>AppIcon</string>
 	<key>CFBundleDevelopmentRegion</key>
-	<string>zh_CN</string>
+	<string>en</string>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>en</string>
+		<string>zh-Hans</string>
+	</array>
 	<key>LSMinimumSystemVersion</key>
 	<string>13.0</string>
 	<key>LSUIElement</key>
