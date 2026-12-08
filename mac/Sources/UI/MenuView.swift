@@ -1,4 +1,4 @@
-// 菜单面板：只放今天的状态。设置在单独窗口里。
+// 菜单面板：展示今日状态、快速调整今日下班时间，以及隐身/设置/退出入口
 
 import AppKit
 import SwiftUI
@@ -6,19 +6,19 @@ import SwiftUI
 struct MenuView: View {
     @EnvironmentObject var store: Store
 
-    @ScaledMetric(relativeTo: .largeTitle) private var overviewDigits: CGFloat = 40
-    @ScaledMetric(relativeTo: .title3) private var pctSize: CGFloat = 20
+    @ScaledMetric(relativeTo: .largeTitle) private var overviewDigits: CGFloat = 38
+    @ScaledMetric(relativeTo: .title3) private var pctSize: CGFloat = 18
     @State private var todayEnd = dateFromHHMM("18:00")
 
-    private func todaySourceText(_ now: Date, _ p: Prefs) -> String {
+    private func todaySourceShort(_ now: Date, _ p: Prefs) -> String {
         if p.dateOverrides[dayKey(now)] != nil {
-            return L10n.t("Adjusted for today only", "今天已临时调整，不影响其它日期")
+            return L10n.t("Today only", "今日临时")
         }
         let w = Calendar.current.component(.weekday, from: now) - 1
         if p.weekdayRules[String(w)] != nil {
-            return L10n.t("From the weekly rule", "来自每周规则，自动生效")
+            return L10n.t("Weekly rule", "每周规则")
         }
-        return L10n.t("Using the default hours", "跟随全局默认作息")
+        return L10n.t("Default", "默认作息")
     }
 
     var body: some View {
@@ -29,11 +29,20 @@ struct MenuView: View {
                 errorBanner(err)
             }
 
-            ScrollView(.vertical, showsIndicators: false) {
-                todayPage(st: st, color: color)
-                    .padding(16)
-                    .frame(width: 298, alignment: .leading)
+            VStack(alignment: .leading, spacing: 14) {
+                headerRow(st: st)
+
+                if let w = store.weather {
+                    weatherRow(w)
+                }
+
+                countdownBlock(st: st, color: color)
+
+                Divider()
+
+                todayAdjustSection
             }
+            .padding(16)
 
             Divider()
 
@@ -41,31 +50,39 @@ struct MenuView: View {
                 Button(store.isStealth ? L10n.t("Show again", "恢复显示") : L10n.t("Hide now", "立即隐身")) {
                     store.toggleStealth()
                 }
+                .help(L10n.t("Shortcut: ⌃⌥⌘H", "快捷键：⌃⌥⌘H"))
+
                 Spacer()
+
                 Button(L10n.t("Settings…", "设置…")) {
                     NotificationCenter.default.post(name: .owOpenSettings, object: nil)
                 }
-                Button(L10n.t("Quit", "退出")) { NSApp.terminate(nil) }
+                Button(L10n.t("Quit", "退出")) {
+                    NSApp.terminate(nil)
+                }
             }
             .font(.body)
             .padding(.horizontal, 16)
             .padding(.vertical, 10)
         }
-        .frame(width: 330, height: 480)
+        .frame(width: 320)
         .background(PanelColor.background)
         .preferredColorScheme(preferredScheme(store.prefs.theme))
+        .onAppear {
+            todayEnd = dateFromHHMM(schedule(for: store.now, store.prefs).end)
+        }
     }
 
     private func errorBanner(_ err: String) -> some View {
         VStack(spacing: 0) {
             HStack(spacing: 6) {
                 Image(systemName: "exclamationmark.circle.fill").imageScale(.small)
-                Text(err).font(.body).lineLimit(2)
+                Text(err).font(.subheadline).lineLimit(2)
                 Spacer(minLength: 4)
                 Button {
                     store.timeError = nil
                 } label: {
-                    Image(systemName: "xmark").font(.body)
+                    Image(systemName: "xmark").font(.caption)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(L10n.t("Dismiss", "关闭提示"))
@@ -78,114 +95,126 @@ struct MenuView: View {
         }
     }
 
-    private func todayPage(st: CountdownState, color: Color) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Text(st.title).font(.subheadline.weight(.semibold))
-                Spacer()
-                Text("\(Calendar.current.component(.month, from: store.now))/\(Calendar.current.component(.day, from: store.now))")
+    private func headerRow(st: CountdownState) -> some View {
+        HStack(spacing: 7) {
+            Circle()
+                .fill(st.phase == .off ? Color.green : Color.accentColor)
+                .frame(width: 7, height: 7)
+            Text(st.title)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.primary)
+            Spacer()
+            Text("\(Calendar.current.component(.month, from: store.now))/\(Calendar.current.component(.day, from: store.now))")
+                .font(.caption)
+                .monospacedDigit()
+                .foregroundStyle(PanelColor.secondary)
+        }
+    }
+
+    private func weatherRow(_ w: Weather) -> some View {
+        HStack(alignment: .center, spacing: 10) {
+            Image(systemName: w.symbolName)
+                .font(.system(size: 22))
+                .foregroundStyle(.primary)
+                .frame(width: 28, alignment: .center)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(weatherPrimary(w))
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(.primary)
+                Text(weatherSecondary(w))
                     .font(.caption)
                     .foregroundStyle(PanelColor.secondary)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
             }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .background(
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .fill(PanelColor.window)
+        )
+    }
 
-            if let w = store.weather {
-                HStack(alignment: .center, spacing: 10) {
-                    Image(systemName: w.symbolName)
-                        .font(.system(size: 26))
-                        .foregroundStyle(.primary)
-                        .frame(width: 32, alignment: .center)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(weatherPrimary(w))
-                            .font(.system(size: 18, weight: .medium))
-                            .foregroundStyle(.primary)
-                            .lineLimit(2)
-                            .fixedSize(horizontal: false, vertical: true)
-                        Text(weatherSecondary(w))
-                            .font(.subheadline)
-                            .foregroundStyle(PanelColor.secondary)
-                            .lineLimit(3)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    Spacer(minLength: 0)
-                }
-            }
-
+    private func countdownBlock(st: CountdownState, color: Color) -> some View {
+        let progress = displayProgress(store.now, store.prefs, st)
+        return VStack(alignment: .leading, spacing: 6) {
             DigitsText(st: st, size: overviewDigits, color: color)
+
             Text(st.label)
                 .font(.caption)
                 .foregroundStyle(PanelColor.secondary)
 
-            let progress = displayProgress(store.now, store.prefs, st)
             HStack(spacing: 10) {
-                ProgressBar(value: progress, color: color)
+                ProgressBar(value: progress, color: Color.accentColor)
                 Text(menuPercentText(progress: progress, isStealth: false,
                                      weekMode: store.prefs.progressMode == 1) ?? "")
                     .font(.system(size: pctSize, weight: .semibold, design: .monospaced))
                     .monospacedDigit()
-                    .foregroundStyle(color)
-                    .frame(minWidth: 60, alignment: .trailing)
+                    .foregroundStyle(.primary)
+                    .frame(minWidth: 56, alignment: .trailing)
             }
+            .padding(.top, 2)
+
             Text(st.sub)
                 .font(.caption)
                 .foregroundStyle(PanelColor.secondary)
                 .lineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
+
             if store.prefs.progressMode == 1 {
-                Text(L10n.t("Scope: this week. The floating panel still shows today.", "进度口径：本周 · 悬浮窗仍显示当日进度"))
+                Text(L10n.t("Scope: this week · Floating panel shows today", "口径：本周 · 悬浮窗始终显示当日"))
                     .font(.caption)
                     .foregroundStyle(PanelColor.secondary)
             }
-
-            todayCard
-            Text(L10n.t("⌃⌥⌘H hides or shows. Right-click the menu bar for the menu.", "⌃⌥⌘H 一键隐身 / 恢复 · 右键菜单栏可打开菜单"))
-                .font(.caption)
-                .foregroundStyle(PanelColor.secondary)
-        }
-        .onAppear {
-            todayEnd = dateFromHHMM(schedule(for: store.now, store.prefs).end)
         }
     }
 
-    private var todayCard: some View {
+    private var todayAdjustSection: some View {
         let end = schedule(for: store.now, store.prefs).end
         let overridden = store.prefs.dateOverrides[dayKey(store.now)] != nil
-        return SettingsCard(L10n.t("Off work today", "今天下班时间")) {
-            SettingRow(L10n.t("Ends", "下班")) {
-                Text(end).font(.body).monospacedDigit()
-            }
-            CardSeparator()
-            SettingRow(L10n.t("Custom", "自定义")) {
-                settingsClock($todayEnd)
-            }
-            HStack {
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 6) {
+                Text(L10n.t("Off work today", "今天下班时间"))
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(.primary)
                 Spacer()
+                Text(todaySourceShort(store.now, store.prefs))
+                    .font(.caption)
+                    .foregroundStyle(PanelColor.secondary)
+                Text(end)
+                    .font(.subheadline.weight(.semibold))
+                    .monospacedDigit()
+                    .foregroundStyle(.primary)
+            }
+
+            HStack(spacing: 8) {
+                settingsClock($todayEnd)
                 Button(L10n.t("Apply", "应用")) {
                     let s = schedule(for: store.now, store.prefs)
                     store.setTodaySchedule(DaySchedule(s.start, hhmmString(todayEnd)))
                 }
-            }
-            .padding(.bottom, 6)
-            if !store.prefs.schedules.isEmpty {
-                CardSeparator()
-                SettingRow(L10n.t("Preset", "方案")) {
-                    Menu(L10n.t("Apply", "应用")) {
+
+                Spacer(minLength: 0)
+
+                if !store.prefs.schedules.isEmpty {
+                    Menu(L10n.t("Preset", "方案")) {
                         ForEach(store.prefs.schedules) { s in
-                            Button(s.name) { store.setTodaySchedule(s.schedule) }
+                            Button("\(s.name) (\(s.end))") {
+                                store.setTodaySchedule(s.schedule)
+                            }
                         }
                     }
-                    .menuStyle(.borderlessButton)
+                    .fixedSize()
+                }
+
+                if overridden {
+                    Button(L10n.t("Reset", "恢复")) {
+                        store.clearTodayOverride()
+                    }
                 }
             }
-            if overridden {
-                CardSeparator()
-                HStack {
-                    Spacer()
-                    Button(L10n.t("Use the rule", "恢复规则")) { store.clearTodayOverride() }
-                }
-                .padding(.vertical, 6)
-            }
-            Text(todaySourceText(store.now, store.prefs))
-                .settingsSecondary()
-                .padding(.bottom, 8)
         }
     }
 }

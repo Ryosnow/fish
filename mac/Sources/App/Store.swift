@@ -18,6 +18,7 @@ final class Store: ObservableObject {
     @Published var now = Date()
     @Published var timeError: String?
     @Published var weather: Weather?
+    @Published var settingsTab: SettingsTab = .general
 
     private static let key = "com.rumor.offwork-countdown.prefs.v1"
     private let defaults: UserDefaults

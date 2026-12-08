@@ -14,6 +14,47 @@ func preferredScheme(_ theme: Int) -> ColorScheme? {
     return nil
 }
 
+func nsAppearance(_ theme: Int) -> NSAppearance? {
+    if theme == 1 { return NSAppearance(named: .darkAqua) }
+    if theme == 2 { return NSAppearance(named: .aqua) }
+    return nil
+}
+
+/// 设置窗口顶栏 Tab 枚举（与 AppKit NSToolbar `.preference` 一一对应）
+enum SettingsTab: Int, CaseIterable, Identifiable {
+    case general = 0
+    case schedule = 1
+    case rules = 2
+    case week = 3
+    case display = 4
+
+    var id: Int { rawValue }
+
+    var symbolName: String {
+        switch self {
+        case .general: return "gearshape"
+        case .schedule: return "clock"
+        case .rules: return "calendar"
+        case .week: return "chart.bar"
+        case .display: return "eye"
+        }
+    }
+
+    var title: String {
+        switch self {
+        case .general: return L10n.t("General", "通用")
+        case .schedule: return L10n.t("Schedule", "作息")
+        case .rules: return L10n.t("Rules", "规则")
+        case .week: return L10n.t("Week", "周进度")
+        case .display: return L10n.t("Display", "显示")
+        }
+    }
+
+    var toolbarIdentifier: NSToolbarItem.Identifier {
+        NSToolbarItem.Identifier("settings.tab.\(rawValue)")
+    }
+}
+
 struct RGB {
     var r: Double, g: Double, b: Double
 
@@ -62,11 +103,13 @@ func appleColor(light: String, dark: String) -> Color {
     }))
 }
 
-/// 设置面板语义色：白底 + apple.com 灰阶，浅色/深色两套值（HIG 层级色，不用手动 opacity）
+/// 界面语义色：浅色 / 深色两套值，贴近 macOS 原生设置与简洁弹窗
 enum PanelColor {
-    static let background = appleColor(light: "#FFFFFF", dark: "#1C1C1E")
-    static let card       = appleColor(light: "#F5F5F7", dark: "#2C2C2E")
-    static let secondary  = appleColor(light: "#6E6E73", dark: "#A1A1A6")
+    static let background = appleColor(light: "#FFFFFF", dark: "#242426")
+    static let window     = appleColor(light: "#F5F5F7", dark: "#1E1E20")
+    static let card       = appleColor(light: "#FFFFFF", dark: "#2C2C2E")
+    static let secondary  = appleColor(light: "#6E6E73", dark: "#98989D")
+    static let border     = Color.primary.opacity(0.08)
 }
 
 /// 固定主色：近黑（浅色）/ 近白（深色），与设置面板一样走系统黑白灰，不再提供配色自定义。

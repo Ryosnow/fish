@@ -6,7 +6,7 @@ import Combine
 import ServiceManagement
 import Carbon
 
-final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSToolbarDelegate {
     let store = Store()
     private var statusItem: NSStatusItem!
     private var popover: NSPopover!
@@ -27,6 +27,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private var ringUnavailable = false
     private var builtLang: L10n.Lang?
     private var settingsWindow: NSWindow?
+    private var settingsToolbar: NSToolbar?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         // 单实例：避免菜单栏出现多个图标
@@ -166,8 +167,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         popover.behavior = .transient
         popover.animates = true
         let controller = NSHostingController(rootView: AnyView(MenuView().environmentObject(store)))
+        controller.sizingOptions = .intrinsicContentSize
         popover.contentViewController = controller
-        popover.contentSize = NSSize(width: 330, height: 480)
+        popover.appearance = nsAppearance(store.prefs.theme)
         popover.delegate = self
     }
 
@@ -184,8 +186,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         guard let panel = panel else { return }
         // 菜单是 AppKit，不会跟着 SwiftUI 重绘。只在语言真的变了时重建，避免透明度滑块每次都拆菜单
         L10n.apply(p.language)
-        if builtLang != L10n.lang { buildContextMenu() }
-        settingsWindow?.title = L10n.t("Settings", "设置")
+        if builtLang != L10n.lang {
+            buildContextMenu()
+            updateSettingsToolbarLabels()
+        }
+        let appAppearance = nsAppearance(p.theme)
+        popover?.appearance = appAppearance
+        settingsWindow?.appearance = appAppearance
+        settingsWindow?.title = store.settingsTab.title
         // @Published 在 willSet 发布，必须用参数 p（新值）判断隐身，不能读 store.isStealth（旧值）
         let stealth = p.stealth || (p.stealthUntil ?? 0) > Date().timeIntervalSince1970
         panel.level = p.alwaysOnTop ? .floating : .normal
@@ -412,22 +420,78 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     }
 
     private func showSettingsWindow() {
-        let title = L10n.t("Settings", "设置")
         if settingsWindow == nil {
             let host = NSHostingController(rootView: AnyView(SettingsView().environmentObject(store)))
             let window = NSWindow(contentViewController: host)
             window.styleMask = [.titled, .closable, .miniaturizable, .resizable]
-            window.title = title
-            window.setContentSize(NSSize(width: 720, height: 780))
-            window.minSize = NSSize(width: 640, height: 520)
+            window.title = store.settingsTab.title
+            window.setContentSize(NSSize(width: 620, height: 590))
+            window.minSize = NSSize(width: 560, height: 480)
             window.isReleasedWhenClosed = false
+
+            let toolbar = NSToolbar(identifier: "SettingsToolbar")
+            toolbar.displayMode = .iconAndLabel
+            toolbar.allowsUserCustomization = false
+            toolbar.autosavesConfiguration = false
+            toolbar.delegate = self
+            toolbar.selectedItemIdentifier = store.settingsTab.toolbarIdentifier
+            window.toolbar = toolbar
+            window.toolbarStyle = .preference
+            window.appearance = nsAppearance(store.prefs.theme)
             window.center()
+
+            settingsToolbar = toolbar
             settingsWindow = window
         }
-        settingsWindow?.title = title
+        updateSettingsToolbarLabels()
+        settingsWindow?.title = store.settingsTab.title
+        settingsWindow?.appearance = nsAppearance(store.prefs.theme)
         NSApp.activate(ignoringOtherApps: true)
         settingsWindow?.makeKeyAndOrderFront(nil)
         settingsWindow?.orderFrontRegardless()
+    }
+
+    private func updateSettingsToolbarLabels() {
+        guard let items = settingsToolbar?.items else { return }
+        for item in items {
+            if let tab = SettingsTab(rawValue: item.tag) {
+                item.label = tab.title
+                item.paletteLabel = tab.title
+            }
+        }
+    }
+
+    @objc private func selectSettingsTab(_ sender: NSToolbarItem) {
+        guard let tab = SettingsTab(rawValue: sender.tag) else { return }
+        store.settingsTab = tab
+        settingsWindow?.title = tab.title
+    }
+
+    func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
+        SettingsTab.allCases.map(\.toolbarIdentifier)
+    }
+
+    func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
+        SettingsTab.allCases.map(\.toolbarIdentifier)
+    }
+
+    func toolbarSelectableItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
+        SettingsTab.allCases.map(\.toolbarIdentifier)
+    }
+
+    func toolbar(_ toolbar: NSToolbar, itemForItemIdentifier itemIdentifier: NSToolbarItem.Identifier,
+                 willBeInsertedIntoToolbar flag: Bool) -> NSToolbarItem? {
+        guard let tab = SettingsTab.allCases.first(where: { $0.toolbarIdentifier == itemIdentifier }) else {
+            return nil
+        }
+        let item = NSToolbarItem(itemIdentifier: itemIdentifier)
+        item.label = tab.title
+        item.paletteLabel = tab.title
+        item.image = NSImage(systemSymbolName: tab.symbolName, accessibilityDescription: tab.title)
+        item.tag = tab.rawValue
+        item.target = self
+        item.action = #selector(selectSettingsTab(_:))
+        return item
     }
     @objc private func quit() { NSApp.terminate(nil) }
 }

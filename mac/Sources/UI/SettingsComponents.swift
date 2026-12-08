@@ -1,17 +1,72 @@
-// 设置面板通用组件：细分隔线、分组卡片、复选框行
+// 设置与弹窗通用组件：原生 macOS 分区、列表容器、复选框行与表单控件
 
 import SwiftUI
 
-/// 卡片内行间细分隔线（Cursor 设置页风格）
+/// 行间细分隔线
 struct CardSeparator: View {
     var body: some View {
         Rectangle()
-            .fill(Color.primary.opacity(0.08))
+            .fill(PanelColor.border)
             .frame(height: 1)
     }
 }
 
-/// 分组卡片：分组标题在卡片外、白底细边框、行间细线分隔（Cursor 设置页风格）
+/// 无边框分区（参考 macOS 原生设置：标题 + 均匀间距内容 + 可选底部分隔线）
+struct SettingsSection<Content: View>: View {
+    let title: String
+    var showDivider: Bool = true
+    let content: Content
+
+    init(_ title: String, showDivider: Bool = true, @ViewBuilder content: () -> Content) {
+        self.title = title
+        self.showDivider = showDivider
+        self.content = content()
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(title)
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(PanelColor.secondary)
+
+            VStack(alignment: .leading, spacing: 14) {
+                content
+            }
+
+            if showDivider {
+                Divider()
+                    .padding(.top, 6)
+            }
+        }
+    }
+}
+
+/// 轻量内嵌卡片容器：仅用于列表项或汇总指标，避免全页卡片嵌套堆砌
+struct SettingsInsetCard<Content: View>: View {
+    let content: Content
+
+    init(@ViewBuilder content: () -> Content) {
+        self.content = content()
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            content
+        }
+        .padding(.horizontal, 14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(PanelColor.card)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .stroke(PanelColor.border, lineWidth: 1)
+        )
+    }
+}
+
+/// 兼容旧命名：用于需要轻量卡片包裹的区域
 struct SettingsCard<Content: View>: View {
     let title: String
     let content: Content
@@ -22,53 +77,77 @@ struct SettingsCard<Content: View>: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 8) {
             Text(title)
-                .font(.body.weight(.semibold))
+                .font(.subheadline.weight(.medium))
                 .foregroundStyle(PanelColor.secondary)
-                .padding(.leading, 4)
+                .padding(.leading, 2)
 
-            VStack(alignment: .leading, spacing: 0) {
+            SettingsInsetCard {
                 content
             }
-            .padding(.horizontal, 12)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(PanelColor.card)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .stroke(Color.primary.opacity(0.07), lineWidth: 1)
-            )
         }
     }
 }
 
-/// macOS 原生复选框（替代蓝色胶囊开关）：标题 + 可选一行说明
+/// macOS 原生复选框：标题 + 缩进说明（参考图 1 / 图 3 样式）
 struct CheckRow: View {
     let title: String
     var subtitle: String? = nil
     @Binding var isOn: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: 4) {
             Toggle(isOn: $isOn) {
-                Text(title).font(.body).foregroundStyle(.primary)
+                Text(title)
+                    .font(.body)
+                    .foregroundStyle(.primary)
             }
             .toggleStyle(.checkbox)
+
             if let subtitle {
                 Text(subtitle)
-                    .font(.body)
+                    .font(.subheadline)
                     .foregroundStyle(PanelColor.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
                     .padding(.leading, 20)
             }
         }
-        .padding(.vertical, 6)
     }
 }
 
-/// 左标题、右控件。字号与系统时间选择器一致（正文）。
+/// 标准设置行：左侧标题 + 可选说明，右侧控件居中对齐（参考图 1 / 图 3 样式）
+struct SettingControlRow<Trailing: View>: View {
+    let title: String
+    var subtitle: String? = nil
+    let trailing: Trailing
+
+    init(_ title: String, subtitle: String? = nil, @ViewBuilder trailing: () -> Trailing) {
+        self.title = title
+        self.subtitle = subtitle
+        self.trailing = trailing()
+    }
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 16) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title)
+                    .font(.body)
+                    .foregroundStyle(.primary)
+                if let subtitle {
+                    Text(subtitle)
+                        .font(.subheadline)
+                        .foregroundStyle(PanelColor.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            Spacer(minLength: 12)
+            trailing
+        }
+    }
+}
+
+/// 紧凑单行键值（用于统计表或弹窗行）
 struct SettingRow<Trailing: View>: View {
     let title: String
     let trailing: Trailing
@@ -86,14 +165,35 @@ struct SettingRow<Trailing: View>: View {
             Spacer(minLength: 8)
             trailing
         }
-        .padding(.vertical, 6)
+        .padding(.vertical, 9)
     }
 }
 
-/// 设置页里的说明文字：和行标题同一字号，只用颜色区分。
+/// 快捷键徽章（参考图 1 右下角样式）
+struct ShortcutBadge: View {
+    let text: String
+
+    var body: some View {
+        Text(text)
+            .font(.body)
+            .tracking(1)
+            .foregroundStyle(.primary)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 4)
+            .background(
+                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                    .fill(PanelColor.card)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                    .stroke(PanelColor.border, lineWidth: 1)
+            )
+    }
+}
+
 extension Text {
     func settingsSecondary() -> some View {
-        font(.body)
+        font(.subheadline)
             .foregroundStyle(PanelColor.secondary)
             .fixedSize(horizontal: false, vertical: true)
     }
@@ -105,4 +205,3 @@ func settingsClock(_ date: Binding<Date>) -> some View {
         .font(.body)
         .fixedSize()
 }
-

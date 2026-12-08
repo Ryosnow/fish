@@ -30,7 +30,7 @@ struct PanelRoot: View {
                 .fill(PanelColor.background)
                 .overlay(
                     RoundedRectangle(cornerRadius: corner, style: .continuous)
-                        .stroke(Color.primary.opacity(0.10), lineWidth: 1)
+                        .stroke(PanelColor.border, lineWidth: 1)
                 )
         )
         .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
@@ -69,7 +69,9 @@ struct PanelRoot: View {
     private func fullView(st: CountdownState, p: Prefs, color: Color) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 6) {
-                Circle().fill(color).frame(width: 6, height: 6)
+                Circle()
+                    .fill(st.phase == .off ? Color.green : Color.accentColor)
+                    .frame(width: 6, height: 6)
                 Text(st.title).font(.subheadline.weight(.semibold))
                 Spacer()
                 Button {
@@ -90,7 +92,7 @@ struct PanelRoot: View {
                 .padding(.bottom, p.compact ? 2 : 8)
 
             if !p.compact {
-                ProgressBar(value: st.progress, color: color)
+                ProgressBar(value: st.progress, color: Color.accentColor)
                 HStack {
                     Text(st.label).font(.caption)
                     Spacer()
