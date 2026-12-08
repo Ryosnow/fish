@@ -331,8 +331,10 @@ func runSelfTest() {
     let wx = Weather(temperature: 22.4, code: 2, city: "深圳", high: 26, low: 17)
     check("天气 文案格式", weatherText(wx) == "22° 多云 · 深圳（17–26°）", weatherText(wx))
     check("天气 hover 文案", weatherTooltip(wx) == "今天 22° 多云 · 深圳（17–26°）", "")
+    check("天气 主文案", weatherPrimary(wx) == "22° 多云", weatherPrimary(wx))
+    check("天气 副文案", weatherSecondary(wx) == "深圳（17–26°）", weatherSecondary(wx))
 
     if failures > 0 { print("SELFTEST FAILED: \(failures) case(s)"); exit(1) }
-    print("SELFTEST PASSED (83 cases)")
+    print("SELFTEST PASSED (85 cases)")
 }
 

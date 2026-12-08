@@ -44,14 +44,21 @@ func weatherDescription(_ code: Int) -> String {
     }
 }
 
-func weatherText(_ w: Weather) -> String {
-    let t = Int(w.temperature.rounded())
+/// 总览主文案（大字）与副文案（可多行）
+func weatherPrimary(_ w: Weather) -> String {
+    "\(Int(w.temperature.rounded()))° \(weatherDescription(w.code))"
+}
+
+func weatherSecondary(_ w: Weather) -> String {
     let city = w.city.isEmpty ? "当前位置" : w.city
-    var s = "\(t)° \(weatherDescription(w.code)) · \(city)"
     if let hi = w.high, let lo = w.low {
-        s += "（\(Int(lo.rounded()))–\(Int(hi.rounded()))°）"
+        return "\(city)（\(Int(lo.rounded()))–\(Int(hi.rounded()))°）"
     }
-    return s
+    return city
+}
+
+func weatherText(_ w: Weather) -> String {
+    weatherPrimary(w) + " · " + weatherSecondary(w)
 }
 
 func weatherTooltip(_ w: Weather) -> String { "今天 " + weatherText(w) }

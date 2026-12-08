@@ -122,9 +122,23 @@ struct MenuView: View {
             }
 
             if let w = store.weather {
-                HStack(spacing: 6) {
-                    Image(systemName: w.symbolName).font(.caption)
-                    Text(w.text).font(.caption).foregroundStyle(PanelColor.secondary)
+                HStack(alignment: .center, spacing: 10) {
+                    Image(systemName: w.symbolName)
+                        .font(.system(size: 26))
+                        .foregroundStyle(.primary)
+                        .frame(width: 32, alignment: .center)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(weatherPrimary(w))
+                            .font(.system(size: 18, weight: .medium))
+                            .foregroundStyle(.primary)
+                            .lineLimit(2)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Text(weatherSecondary(w))
+                            .font(.subheadline)
+                            .foregroundStyle(PanelColor.secondary)
+                            .lineLimit(3)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                     Spacer()
                 }
             }
