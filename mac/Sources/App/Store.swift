@@ -10,12 +10,15 @@ func launchAtLoginEnabled(systemRegistered: Bool, plistExists: Bool) -> Bool {
 }
 
 final class Store: ObservableObject {
-    @Published var prefs: Prefs { didSet { save() } }
+    @Published var prefs: Prefs { didSet { save(); syncWeather() } }
     @Published var now = Date()
     @Published var timeError: String?
+    @Published var weather: Weather?
 
     private static let key = "com.rumor.offwork-countdown.prefs.v1"
     private let defaults: UserDefaults
+    private let weatherService = WeatherService()
+    private var weatherCancellable: AnyCancellable?
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -25,6 +28,18 @@ final class Store: ObservableObject {
             prefs = p.validated()
         } else {
             prefs = Prefs()
+        }
+        weatherCancellable = weatherService.$weather
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] w in self?.weather = w }
+        syncWeather()
+    }
+
+    private func syncWeather() {
+        if prefs.weatherEnabled, !prefs.weatherCity.isEmpty {
+            weatherService.start(city: prefs.weatherCity)
+        } else {
+            weatherService.stop()
         }
     }
 

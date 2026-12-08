@@ -160,7 +160,8 @@ func runSelfTest() {
           && decoded?.dayOverrides.isEmpty == true && decoded?.stealth == false
           && decoded?.schedules.isEmpty == true && decoded?.weekdayRules.isEmpty == true
           && decoded?.dateOverrides.isEmpty == true
-          && decoded?.progressMode == 0 && decoded?.weeklyTargetHours == nil, "")
+          && decoded?.progressMode == 0 && decoded?.weeklyTargetHours == nil
+          && decoded?.weatherEnabled == false && decoded?.weatherCity.isEmpty == true, "")
 
     check("登录自启状态同步 任一启用即为开",
           launchAtLoginEnabled(systemRegistered: true, plistExists: false)
@@ -323,7 +324,15 @@ func runSelfTest() {
     s.reveal()
     check("隐身30分钟 可恢复显示", !s.isStealth, "")
 
+    // 天气纯函数
+    check("天气 WMO 代码映射",
+          weatherSymbol(0) == "sun.max.fill" && weatherSymbol(95) == "cloud.bolt.rain.fill"
+          && weatherDescription(0) == "晴" && weatherDescription(95) == "雷雨", "")
+    let wx = Weather(temperature: 22.4, code: 2, city: "深圳", high: 26, low: 17)
+    check("天气 文案格式", weatherText(wx) == "22° 多云 · 深圳（17–26°）", weatherText(wx))
+    check("天气 hover 文案", weatherTooltip(wx) == "今天 22° 多云 · 深圳（17–26°）", "")
+
     if failures > 0 { print("SELFTEST FAILED: \(failures) case(s)"); exit(1) }
-    print("SELFTEST PASSED (80 cases)")
+    print("SELFTEST PASSED (83 cases)")
 }
 

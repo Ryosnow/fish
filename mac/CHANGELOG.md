@@ -2,6 +2,15 @@
 
 按时间倒序记录。`Info.plist` 的 `CFBundleShortVersionString` 当前为 **1.0**；这是个人小工具，不做语义化版本发布，改动以日期归档。模块级文档见 [docs/](docs/)，当前架构见 [ARCHITECTURE.md](ARCHITECTURE.md)。
 
+## 2026-12-08
+
+### 新增：天气（可选，方案 A）
+- 总览 Tab 标题下加一行天气（`SF Symbol + 26° 毛毛雨 · 深圳（23–28°）`），菜单栏 hover tooltip 追加「今天 …」。
+- 方案 A：手填城市 + Open-Meteo 免费 API（geocoding 换经纬度并缓存、forecast 取当前温度 / WMO code / 最高最低），30 分钟刷新；**不需要定位权限 / 账号 / API key**。
+- 默认关闭，「显示」Tab 加开关 + 城市输入（「应用」才写入，避免逐字请求）；失败 / 关闭 → 静默不显示，其它功能仍离线。
+- 只发城市名与经纬度，不上传本地数据（会暴露 IP 给 open-meteo.com，已在文档说明）；URLSession 关闭磁盘缓存避免 Cache.db 噪音。
+- 纯函数自测 80 → 83 项（WMO 映射、文案格式、hover 文案、旧配置兼容）；实测两个 API 字段与端到端请求成功；离屏渲染确认总览布局。
+
 ## 2026-12-07
 
 ### 修复：「隐身 30 分钟」需要点两次才生效

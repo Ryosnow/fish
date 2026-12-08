@@ -59,13 +59,16 @@ struct Prefs: Codable {
     // 进度口径：0 当日 / 1 本周；周目标 nil = 自动从作息规则求和
     var progressMode: Int = 0
     var weeklyTargetHours: Double? = nil
+    // 天气（可选、默认关闭）：手填城市名，Open-Meteo 免费 API，无定位权限
+    var weatherEnabled: Bool = false
+    var weatherCity: String = ""
 
     private enum CodingKeys: String, CodingKey {
         case start, end, workdays, showPanel, compact, alwaysOnTop, sound, theme,
              launchAtLogin, panelOpacity, panelOrigin, palette, customHex,
              collapsed, stealth, stealthUntil, breakEnabled, breakStart, breakEnd,
              breakPeriods, dayOverrides, schedules, weekdayRules, dateOverrides, menuStyle, menuPercent,
-             progressMode, weeklyTargetHours
+             progressMode, weeklyTargetHours, weatherEnabled, weatherCity
     }
 
     init() {}
@@ -108,6 +111,8 @@ struct Prefs: Codable {
         menuPercent = try c.decodeIfPresent(Bool.self, forKey: .menuPercent) ?? true
         progressMode = try c.decodeIfPresent(Int.self, forKey: .progressMode) ?? 0
         weeklyTargetHours = try c.decodeIfPresent(Double.self, forKey: .weeklyTargetHours)
+        weatherEnabled = try c.decodeIfPresent(Bool.self, forKey: .weatherEnabled) ?? false
+        weatherCity = try c.decodeIfPresent(String.self, forKey: .weatherCity) ?? ""
     }
 
     func validated() -> Prefs {
@@ -144,6 +149,7 @@ struct Prefs: Codable {
         if p.menuStyle < 0 || p.menuStyle > 2 { p.menuStyle = 2 }
         if p.progressMode != 0 && p.progressMode != 1 { p.progressMode = 0 }
         if let h = p.weeklyTargetHours, !(h > 0 && h <= 168) { p.weeklyTargetHours = nil }
+        p.weatherCity = p.weatherCity.trimmingCharacters(in: .whitespacesAndNewlines)
         return p
     }
 }

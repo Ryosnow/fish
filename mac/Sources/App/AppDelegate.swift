@@ -264,8 +264,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
                 v.needsDisplay = true
             }
             let scope = weekMode ? "本周进度" : "当日进度"
+            let weatherPart = store.weather.map { " · " + weatherTooltip($0) } ?? ""
             v.toolTip = stealth ? "下班倒计时（已隐身，点击恢复）"
-                                : st.title + " · " + scope + " · 点击查看详情"
+                                : st.title + " · " + scope + weatherPart + " · 点击查看详情"
             v.showPercent = store.prefs.menuPercent
             statusItem?.length = store.prefs.menuPercent ? (weekMode ? 68 : 58) : 20
             return
@@ -294,7 +295,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             currentIconName = ""
             let text = effective == 0 ? st.menu : st.menuShort
             if button.title != text { button.title = text }
-            button.toolTip = st.title + "（左键打开面板，右键菜单）"
+            let weatherPart = store.weather.map { " · " + weatherTooltip($0) } ?? ""
+            button.toolTip = st.title + weatherPart + "（左键打开面板，右键菜单）"
         }
         statusItem?.length = iconOnly ? 26 : (effective == 1 ? 42 : NSStatusItem.variableLength)
     }

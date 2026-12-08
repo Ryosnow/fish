@@ -26,6 +26,7 @@ struct MenuView: View {
     @State private var newBreakName = ""
     @State private var newBreakStart = dateFromHHMM("12:00")
     @State private var newBreakEnd = dateFromHHMM("13:00")
+    @State private var weatherCityInput = ""
 
     private func todaySourceText(_ now: Date, _ p: Prefs) -> String {
         if p.dateOverrides[dayKey(now)] != nil { return "今天已临时调整，不影响其它日期" }
@@ -118,6 +119,14 @@ struct MenuView: View {
                 Spacer()
                 Text("\(Calendar.current.component(.month, from: store.now))/\(Calendar.current.component(.day, from: store.now))")
                     .font(.caption).foregroundStyle(PanelColor.secondary)
+            }
+
+            if let w = store.weather {
+                HStack(spacing: 6) {
+                    Image(systemName: w.symbolName).font(.caption)
+                    Text(w.text).font(.caption).foregroundStyle(PanelColor.secondary)
+                    Spacer()
+                }
             }
 
             DigitsText(st: st, size: overviewDigits, color: color)
@@ -552,6 +561,30 @@ struct MenuView: View {
                 CardSeparator()
                 CheckRow(title: "显示百分比", subtitle: "菜单栏显示工作进度百分比", isOn: $store.prefs.menuPercent)
                     .disabled(store.prefs.menuStyle != 2)
+            }
+
+            SettingsCard("天气") {
+                CheckRow(title: "显示天气", subtitle: "手填城市，用 Open-Meteo 免费服务（不上传其它数据）",
+                         isOn: $store.prefs.weatherEnabled)
+                HStack(spacing: 8) {
+                    TextField("城市，如 深圳", text: $weatherCityInput)
+                        .textFieldStyle(.roundedBorder)
+                        .onAppear { weatherCityInput = store.prefs.weatherCity }
+                    Button("应用") {
+                        store.prefs.weatherCity = weatherCityInput.trimmingCharacters(in: .whitespacesAndNewlines)
+                    }
+                    .disabled(!store.prefs.weatherEnabled)
+                }
+                if store.prefs.weatherEnabled, !store.prefs.weatherCity.isEmpty {
+                    if let w = store.weather {
+                        HStack(spacing: 6) {
+                            Image(systemName: w.symbolName).font(.caption)
+                            Text(w.text).font(.caption).foregroundStyle(PanelColor.secondary)
+                        }
+                    } else {
+                        Text("正在获取…").font(.caption).foregroundStyle(PanelColor.secondary)
+                    }
+                }
             }
 
             SettingsCard("外观") {
