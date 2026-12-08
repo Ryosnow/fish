@@ -34,6 +34,7 @@
 | 状态 | Combine | `ObservableObject` / `@Published` / `sink` |
 | 全局热键 | Carbon | `RegisterEventHotKey`（⌃⌥⌘H，无需辅助功能权限） |
 | 登录自启 | ServiceManagement | `SMAppService.mainApp`，失败回退 LaunchAgent plist |
+| 天气（可选） | URLSession / Foundation | `WeatherService` → Open-Meteo；不用 CoreLocation、无需定位权限 |
 | 构建 | bash + python3 | [build.sh](build.sh) / [make_icon.py](make_icon.py) / `iconutil` / `codesign` |
 
 SwiftUI 与 AppKit 混用是**有意为之**：视图内容用 SwiftUI 写，但菜单栏项、Popover、无边框悬浮窗、全局热键只有 AppKit / Carbon 能提供。
@@ -50,10 +51,12 @@ OffWorkCountdown/
 │   │   ├── AppDelegate.swift       生命周期、四大宿主组装、设置联动、右键菜单
 │   │   ├── Store.swift             数据仓库：偏好发布、状态派生、登录自启同步
 │   │   ├── FloatingPanel.swift     无边框 NSPanel
-│   │   └── HotKey.swift            Carbon 全局热键（含 3 个文件私有全局变量）
+│   │   ├── HotKey.swift            Carbon 全局热键（含 3 个文件私有全局变量）
+│   │   └── WeatherService.swift    Open-Meteo 请求、30 分钟刷新、失败静默降级
 │   ├── Model/
 │   │   ├── Prefs.swift             偏好模型、向后兼容解码、校验
-│   │   └── Time.swift              时间工具、状态模型、语录池、班次与进度纯计算
+│   │   ├── Time.swift              时间工具、状态模型、语录池、班次与进度纯计算
+│   │   └── Weather.swift           天气数据 + WMO 映射 / 文案纯函数
 │   ├── MenuBar/
 │   │   └── Ring.swift              进度环自绘视图 + 4 个绘制参数纯函数
 │   ├── UI/
@@ -69,13 +72,16 @@ OffWorkCountdown/
 ├── build.sh
 ├── README.md
 ├── ARCHITECTURE.md                 ← 本文
-└── docs/                           模块级项目文档（进度环 / 界面与可访问性 / 项目结构）
+└── docs/                           模块级项目文档 9 份（见 docs/README.md）
 ```
 
 ```mermaid
 graph TD
     main[main.swift<br/>启动 + CLI] --> AD[App/AppDelegate]
     AD --> Store[App/Store]
+    Store --> WS[App/WeatherService]
+    WS --> WModel[Model/Weather]
+    WS --> Net[(Open-Meteo)]
     AD --> HotKey[App/HotKey]
     AD --> FP[App/FloatingPanel]
     AD --> Menu[MenuBar/Ring]
@@ -88,15 +94,18 @@ graph TD
     PR --> Theme
     MV --> SC[UI/SettingsComponents]
     PR --> C[UI/Components]
+    WS --> Store
     Tests[Tests/SelfTest] --> Model
+    Tests --> WModel
     Menu --> Model
 ```
 
 ### 依赖规则
 
-- **Model 层是纯的**：`Model/Prefs.swift` 与 `Model/Time.swift` 只 `import Foundation`，不依赖任何 UI 框架；时间计算全部是可单测的纯函数。
+- **Model 层是纯的**：`Prefs.swift` / `Time.swift` / `Weather.swift` 只 `import Foundation`，不依赖任何 UI 框架；时间计算、天气文案、作息优先级、多段休息裁剪全部是可单测的纯函数。
 - **UI 层不碰宿主**：SwiftUI 视图只通过 `@EnvironmentObject var store` 读写数据，不直接创建 / 操作 `NSWindow` / `NSStatusItem`。
 - **AppDelegate 是唯一组装者**：创建四大宿主、绑定 `$prefs` sink、注册热键、监听通知，其他模块不互相持有。
+- **Store 是唯一数据源**：持有 `WeatherService` 并把 `@Published weather` 转发给视图；天气服务只在开关开启且有城市时启动。
 - **MenuBar/Ring.swift 只服务菜单栏**：被 `AppDelegate` 独占使用。
 - **Tests/SelfTest.swift 只依赖 Model 纯函数**（另外用 `NSFont` 测百分比文字宽度，因此额外 `import AppKit`）。
 - 顶层 `private` 声明与使用方同文件：`QUOTES` 与 `workingQuote` / `computeState` 同在 `Model/Time.swift`；3 个热键全局变量与 `registerGlobalHotKey` 同在 `App/HotKey.swift`。
@@ -185,11 +194,14 @@ graph LR
     W -->|@Published sink| Apply[AppDelegate.applyPrefs]
     Apply --> Rebuild[重建菜单栏 / 面板可见性 / 外观]
     Apply --> Sync[登录自启状态同步]
+    WSvc[WeatherService 30min] -->|@Published| WState[Store.weather]
+    WState --> WUI[总览天气区 + 菜单栏 hover]
 ```
 
 - **读**：视图通过 `@EnvironmentObject` 拿 `Store`，`store.state` 是每帧派生的计算属性，不缓存。
 - **写**：目前有两条路径 —— `Store` 方法（`setStart` / `setEnd` / `toggleDay` / `setLaunchAtLogin` / `syncLaunchAtLogin`）与视图里直接写 `store.prefs.xxx`（约 30 处）。**这是已知的待统一点**（见 §14）。
 - **持久化**：`prefs` 的 `didSet` 直接 `save()` 写 `UserDefaults`（key `com.rumor.offwork-countdown.prefs.v1`），改动即时生效、重启保留。
+- **天气**：独立链路（`WeatherService` → `Store.weather`），失败时 `nil`，不进入倒计时计算。
 - **菜单栏环**：`updateStatusItem()` 比较上次值，仅变化时 `needsDisplay`，避免 0.5s 无意义重绘。
 - **悬浮窗高度**：`resizePanelToFit()` 用 `NSHostingView.fittingSize` 重算，配合 `@ScaledMetric` 适配 Dynamic Type。
 
@@ -211,6 +223,8 @@ graph LR
 | 8 | `registerGlobalHotKey` | ⌃⌥⌘H，失败只记日志、不影响其他入口 |
 | 9 | 通知监听 | `windowDidMove`（记位置）、`owOpenSettings`、`didChangeScreenParameters` |
 | 10 | 延迟 0.4s / 1.2s `resizePanelToFit()` | 等 SwiftUI 首次布局完成后精修窗口尺寸（幂等） |
+
+`Store.init` 在所附表之前完成：`syncLaunchAtLogin()` 之后由 `syncWeather()` 依据 `weatherEnabled` / `weatherCity` 启动天气服务；天气每 30 分钟刷新，与倒计时 tick 无关。
 
 `applyPrefs` 负责：重建状态栏（档位 / 百分比开关变化时）、`panel.setIsVisible(p.showPanel && !isStealth)`、隐身时关闭已打开的 Popover、主题与透明度同步。
 
@@ -294,23 +308,29 @@ graph LR
 | 设置面板纯白底 + 分组卡片 | 统一 Cursor / macOS 系统设置观感，避免材质透出壁纸 | `.ultraThinMaterial` 半透明 |
 | 复选框替代蓝色胶囊开关 | 用户偏好；与系统设置一致 | `.toggleStyle(.switch)` |
 | 取消配色自定义 | 克制、减少维护面；固定黑白灰 | 7 色板 + 取色器 |
-| 3 Tab + 分组卡片 | 渐进式披露，避免一屏堆满 | 单个长滚动列表 |
+| 4 Tab + 分组卡片 | 渐进式披露，避免一屏堆满 | 单个长滚动列表 |
 | 语义字体 + `@ScaledMetric` | 支持 Dynamic Type、去掉 <12pt 小字 | 写死 `.system(size:)` |
 | `main.swift` 只放入口 | 根除全局变量按源码顺序初始化导致的 selftest segfault | 单文件 1798 行 |
 | 一键 `build.sh` 直接 swiftc | 轻量、无需 Xcode / SwiftPM，产出可直接双击的 .app | Xcode 工程 / SwiftPM bundle |
+| 作息规则通用配置化 | 别人也能按自己班表配，不针对某个人写死 | 硬编码「周五 17:30」等个人化预设 |
+| 休息段通用多段 | 午休 / 晚饭 / 下午茶任意增删，零预置时间 | 只加一个 `dinnerEnabled` 字段 |
+| 周进度口径切换 | 当日 / 本周可直接切；周目标自动从作息求和、可手动覆盖 | 双环同时显示 |
+| 天气方案 A（手填城市 + Open-Meteo） | 免费无 key、无需定位权限；默认关闭、失败静默 | 自动定位（要权限）/ WeatherKit（要付费账号）|
+| 语录按星期给语气 | 一周节奏渐变，偏文艺轻幽默、不动 emoji | 毒舌风格（与既有文案割裂）|
 
-模块级细节见 [docs/](docs/) 下三份项目文档。
+模块级细节见 [docs/](docs/) 下 9 份项目文档（索引 [docs/README.md](docs/README.md)）。
 
 ---
 
 ## 14. 已知技术债与后续路线
 
-按上轮代码结构评审的优先级，**本轮已完成第 1 项**：
+按历史代码结构评审的优先级，第 1 项已完成；其余尚未做：
 
 - ✅ **1（高）**：拆分 `main.swift` + 改 `build.sh` 多文件编译
 - ⬜ **2（中）**：`AppDelegate.swift`（384 行 / 28 方法）按 `extension` 拆成 StatusItem / Popover / Panel / Menu / Prefs 分组；修正失真的 MARK 分区名
 - ⬜ **3（中）**：统一数据流 —— 视图只调 `Store` 方法，收敛那 30 处直接写 `prefs`；`timeError` 改名（实际只承载登录自启错误）；给废弃字段加 `deprecated` 说明
 - ⬜ **4（低）**：加 `Package.swift` + `Tests/`，把 `SelfTest.swift` 移出产品二进制，支持 `swift test`
+- ⬜ **5（工程）**：`build.sh` 自动同步 `/Applications` 副本（目前需手动，曾导致用户看到旧版本；步骤见 [维护指南](docs/维护指南.md)）。
 
 **明确不建议**：升级 Swift 6 / strict concurrency（AppKit 回调多、收益低）、引入第三方框架、把 AppKit 宿主强行 SwiftUI 化、加工时统计 / 图表（破坏「简洁小工具」定位）。
 
@@ -318,15 +338,16 @@ graph LR
 
 ## 15. 相关文档与唯一可信源
 
-项目共有 6 份文档，按**用途**分工，避免同一事实多处维护：
+项目共有 13 份 Markdown 文档，按**用途**分工，避免同一事实多处维护：
 
 | 场景 | 唯一可信源 |
 | --- | --- |
 | 模块分层、数据流、生命周期、设计决策、技术债 | **本文（ARCHITECTURE.md）** |
 | 构建命令、目录、逐模块实现要点、改默认值 | [README.md](README.md) |
-| 模块级实现细节 | `docs/` 下 3 份项目文档（见 [docs/README.md](docs/README.md)） |
+| 模块级实现细节 | `docs/` 下 9 份项目文档（见 [docs/README.md](docs/README.md)） |
 | 怎么用、快捷键、设置项含义 | [Obsidian 使用笔记](../下班倒数计时器.md) |
 | 版本与时间线 | [CHANGELOG.md](CHANGELOG.md) |
+| 接手流程、常见坑、构建发布步骤 | [docs/维护指南.md](docs/维护指南.md) |
 
 | 文档 | 用途 |
 | --- | --- |
@@ -335,5 +356,11 @@ graph LR
 | [下班倒数计时器.md](../下班倒数计时器.md) | Obsidian 使用笔记（面向用户） |
 | [docs/README.md](docs/README.md) | 模块文档索引 |
 | [docs/菜单栏进度环.md](docs/菜单栏进度环.md) | 环的形态、色点、百分比、系统高亮与降级 |
-| [docs/界面与可访问性.md](docs/界面与可访问性.md) | 语义色、3 Tab、复选框、Dynamic Type、登录自启同步 |
-| [docs/项目结构.md](docs/项目结构.md) | 14 文件分层、依赖规则、`main.swift` 规则、构建 |
+| [docs/界面与可访问性.md](docs/界面与可访问性.md) | 语义色、4 Tab、复选框、Dynamic Type、登录自启同步 |
+| [docs/作息规则.md](docs/作息规则.md) | 方案库 / 星期规则 / 日期覆盖与优先级 |
+| [docs/项目结构.md](docs/项目结构.md) | 16 文件分层、依赖规则、`main.swift` 规则、构建 |
+| [docs/周进度.md](docs/周进度.md) | 当日 / 本周口径、周工时自动求和与手动覆盖 |
+| [docs/休息时段.md](docs/休息时段.md) | 通用多段休息、裁剪合并、旧配置迁移 |
+| [docs/语录.md](docs/语录.md) | 11 类 182 条 + 5 组星期语气 |
+| [docs/天气.md](docs/天气.md) | 手填城市、Open-Meteo、总览与 hover、隐私与降级 |
+| [docs/维护指南.md](docs/维护指南.md) | 接手流程、构建发布、常见坑、文档体系 |

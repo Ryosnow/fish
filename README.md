@@ -56,7 +56,8 @@ cd fish/mac
 | `mac/Info.plist` | 应用配置（`LSUIElement`，不显示 Dock 图标） |
 | `mac/build.sh` | 生成图标 → 收集全部 `.swift` 编译 → 打包 → ad-hoc 签名 → 自检 |
 | `mac/make_icon.py` | 纯 Python 标准库生成 App 图标 |
-| `mac/docs/` | 8 份模块级项目文档（进度环 / 界面与可访问性 / 项目结构 / 作息规则 / 周进度 / 休息时段 / 语录 / 天气）+ [索引](mac/docs/README.md) |
+| `mac/docs/` | 9 份模块级项目文档（进度环 / 界面与可访问性 / 项目结构 / 作息规则 / 周进度 / 休息时段 / 语录 / 天气 / 维护指南）+ [索引](mac/docs/README.md) |
+| [mac/docs/维护指南.md](mac/docs/维护指南.md) | 接手流程：项目位置、构建发布、代码结构、测试、常见坑、文档体系 |
 | [mac/docs/天气.md](mac/docs/天气.md) | 可选天气：手填城市、Open-Meteo、总览与 hover、隐私与降级 |
 | [mac/docs/语录.md](mac/docs/语录.md) | 悬浮窗轮换短句：11 类 182 条、挑选逻辑与风格约定 |
 | [mac/docs/休息时段.md](mac/docs/休息时段.md) | 通用多段不计入工时的休息、裁剪合并与旧配置迁移 |

@@ -4,6 +4,13 @@
 
 ## 2026-12-08
 
+### 文档整理（面向后续接手维护）
+- 新增 [维护指南](docs/维护指南.md)：项目位置、构建 → 同步 `/Applications` → GitHub 发布流程、16 文件结构速览、测试手段、10 条真实踩过的坑、文档体系与「一次改动的标准流程」。
+- 全面更新 [ARCHITECTURE.md](ARCHITECTURE.md)：技术栈加 URLSession/WeatherService、文件树与 mermaid 补 2 个新文件与天气链路、启动顺序补 `syncWeather()`、设计决策补最近 6 项（配置化作息 / 多段休息 / 周进度口径 / 天气方案 A / 星期语气等）、技术债补 `/Applications` 同步自动化、文档清单补全。
+- 修正过时的计数与表述：14 → 16 个 Swift 文件、docs「3 份/8 份」→ 9 份模块文档、项目 12 → 13 份 Markdown、3 Tab → 4 Tab、历史评审措辞；[docs/README.md](docs/README.md) 索引加入天气与维护指南。
+
+## 2026-12-08
+
 ### 新增：天气（可选，方案 A）
 - 总览 Tab 标题下加一行天气（`SF Symbol + 26° 毛毛雨 · 深圳（23–28°）`），菜单栏 hover tooltip 追加「今天 …」。
 - 方案 A：手填城市 + Open-Meteo 免费 API（geocoding 换经纬度并缓存、forecast 取当前温度 / WMO code / 最高最低），30 分钟刷新；**不需要定位权限 / 账号 / API key**。

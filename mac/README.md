@@ -28,7 +28,7 @@ cd 其他/OffWorkCountdown
 | `Info.plist` | `LSUIElement = true`（不显示 Dock 图标）等 |
 | `make_icon.py` | 纯标准库生成 1024px PNG 图标（无第三方依赖） |
 | `build.sh` | 生成图标 → 收集 `Sources/**/*.swift` 编译 → 打包 → 签名 → 三项自检 |
-| `docs/` | 8 份模块级项目文档（进度环 / 界面与可访问性 / 项目结构 / 作息规则 / 周进度 / 休息时段 / 语录 / 天气），见 [索引](docs/README.md) |
+| `docs/` | 9 份模块级项目文档（进度环 / 界面与可访问性 / 项目结构 / 作息规则 / 周进度 / 休息时段 / 语录 / 天气 / 维护指南），见 [索引](docs/README.md) |
 
 拆分要点：`main.swift` 曾 1798 行，顶层代码与库代码混放导致全局变量按源码顺序初始化、历史 `--selftest` 因此崩溃；拆分后各文件只放声明、`private` 顶层声明与使用者同文件，`build.sh` 用 `find` 收集全部 `.swift`（Swift 按文件名识别 `main.swift` 为入口，顺序无关）。详见 [项目结构](docs/项目结构.md)。
 
